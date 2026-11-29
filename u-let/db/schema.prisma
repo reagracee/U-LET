@@ -1,0 +1,555 @@
+// Prisma schema file for U-LET
+// Schema-first unified database configuration
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Tabel users (normalisasi untuk autentikasi, registrasi US-02, dan relasi sesi US-01)
+model User {
+  id                String             @id @default(uuid())
+  nama              String?
+  nomor_hp          String?            @unique
+  email             String?            @unique
+  passwordHash      String?
+  pin_hash          String?
+  status_verifikasi Boolean            @default(false)
+  status_kyc        Boolean            @default(false)
+  limit_transaksi   Int                @default(2000000)
+  waktu_daftar      DateTime           @default(now())
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  sessions          AppSession[]
+  otpVerifications  OtpVerification[]
+  userDevices       UserDevice[]
+  authSessions      AuthSession[]
+  dashboardSettings UserDashboardSetting?
+  connectedEwallets ConnectedEwallet[]
+  recentActivities  DashboardRecentActivity[]
+  kycVerifications  KycVerification[]
+  accountLimit      UserAccountLimit?
+  userProfile       UserProfile?
+  userPreference    UserPreference?
+  securityLogs      AccountSecurityLog[]
+  ewalletConnections UserEwalletConnection[]
+  ewalletLogs       EwalletConnectionLog[]
+  transferTransactions TransferTransaction[]
+  topupTransactions TopupTransaction[]
+  internalWallet    UletInternalWallet?
+  aiRecommendationSessions AiRecommendationSession[]
+  aiRecommendationItems    AiRecommendationItem[]
+
+  @@map("users")
+}
+
+// Tabel app_sessions (US-01 — Landing Page & Splash Screen)
+model AppSession {
+  id                  String    @id @default(uuid())
+  sudah_lihat_landing Boolean   @default(true)
+  pilihan_aksi        String?   // "daftar" | "masuk"
+  waktu_akses         DateTime  @default(now())
+  createdAt           DateTime  @default(now())
+  userId              String?
+  user                User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userAgent           String?
+  ipAddress           String?
+
+  @@map("app_sessions")
+}
+
+// Tabel otp_verifications (US-02 — Registrasi Akun)
+model OtpVerification {
+  id                  String    @id @default(uuid())
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kode_otp            String
+  kanal_pengiriman    String
+  sudah_terverifikasi Boolean   @default(false)
+  waktu_kadaluarsa    DateTime
+  createdAt           DateTime  @default(now())
+
+  @@map("otp_verifications")
+}
+
+// Tabel user_devices (US-03 — Login & Autentikasi Pengguna)
+model UserDevice {
+  id                  String        @id @default(uuid())
+  userId              String        @map("user_id")
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device_id           String
+  apakah_terpercaya   Boolean       @default(false)
+  biometrik_aktif     Boolean       @default(false)
+  waktu_terakhir_login DateTime     @default(now())
+  createdAt           DateTime      @default(now())
+  authSessions        AuthSession[]
+
+  @@map("user_devices")
+}
+
+// Tabel auth_sessions (US-03 — Login & Autentikasi Pengguna)
+model AuthSession {
+  id               String       @id @default(uuid())
+  userId           String       @map("user_id")
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId         String?      @map("device_id")
+  device           UserDevice?  @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  session_token    String       @unique
+  percobaan_gagal  Int          @default(0)
+  terkunci_sampai  DateTime?
+  waktu_login      DateTime     @default(now())
+  createdAt        DateTime     @default(now())
+
+  @@map("auth_sessions")
+}
+
+// Tabel user_dashboard_settings (US-05 — Beranda Dashboard & E-Wallet Vault Aggregator)
+model UserDashboardSetting {
+  id                          String    @id @default(uuid())
+  userId                      String    @unique @map("user_id")
+  user                        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode_privasi_saldo          Boolean   @default(false)
+  total_saldo_agregasi        Float     @default(0)
+  waktu_sinkronisasi_terakhir DateTime  @default(now())
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@map("user_dashboard_settings")
+}
+
+// Tabel connected_ewallets (US-05 — Beranda Dashboard & E-Wallet Vault Aggregator)
+model ConnectedEwallet {
+  id                    String    @id @default(uuid())
+  userId                String    @map("user_id")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nama_provider         String
+  url_logo_provider     String?
+  nomor_akun_ewallet    String
+  saldo_saat_ini        Float     @default(0)
+  status_koneksi        String    @default("CONNECTED")
+  token_otorisasi_oauth String?
+  waktu_terhubung       DateTime  @default(now())
+  waktu_pembaruan_saldo DateTime  @default(now())
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("connected_ewallets")
+}
+
+// Tabel dashboard_recent_activities (US-05 — Beranda Dashboard & E-Wallet Vault Aggregator)
+model DashboardRecentActivity {
+  id                 String    @id @default(uuid())
+  userId             String    @map("user_id")
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction_id     String?   @map("transaction_id")
+  jenis_transaksi    String
+  metode_atau_tujuan String
+  nominal            Float     @default(0)
+  arah_arus_dana     String    @default("OUT")
+  waktu_transaksi    DateTime  @default(now())
+  createdAt          DateTime  @default(now())
+
+  @@map("dashboard_recent_activities")
+}
+
+// Tabel kyc_verifications (US-04 — Verifikasi KTP & Deferred e-KYC)
+model KycVerification {
+  id                 String    @id @default(uuid())
+  userId             String    @map("user_id")
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status_kyc         String    @default("UNVERIFIED") // UNVERIFIED, PENDING_VERIFICATION, VERIFIED, REJECTED
+  ditunda_sementara  Boolean   @default(false)
+  url_foto_ktp       String?
+  token_liveness     String?
+  alasan_penolakan   String?
+  waktu_pengajuan    DateTime  @default(now())
+  waktu_diverifikasi DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@map("kyc_verifications")
+}
+
+// Tabel user_account_limits (US-04 — Verifikasi KTP & Deferred e-KYC)
+model UserAccountLimit {
+  id                   String    @id @default(uuid())
+  userId               String    @unique @map("user_id")
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batas_maksimal_saldo Float     @default(2000000)
+  akses_transfer       Boolean   @default(false)
+  akses_tarik_tunai    Boolean   @default(false)
+  akses_fitur_lanjutan Boolean   @default(false)
+  waktu_diperbarui     DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@map("user_account_limits")
+}
+
+// Tabel user_profiles (US-06 — Profil & Pengaturan Akun)
+model UserProfile {
+  id                      String    @id @default(uuid())
+  userId                  String    @unique @map("user_id")
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nama_lengkap            String
+  url_foto_profil         String?
+  nomor_hp                String
+  email                   String
+  status_verifikasi_email Boolean   @default(false)
+  status_kyc              String    @default("UNVERIFIED") // VERIFIED, UNVERIFIED
+  kode_referral           String    @unique
+  waktu_diperbarui        DateTime  @default(now())
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@map("user_profiles")
+}
+
+// Tabel user_preferences (US-06 — Profil & Pengaturan Akun)
+model UserPreference {
+  id                String    @id @default(uuid())
+  userId            String    @unique @map("user_id")
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferensi_bahasa String    @default("ID") // ID, EN
+  waktu_diperbarui  DateTime  @default(now())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("user_preferences")
+}
+
+// Tabel account_security_logs (US-06 — Profil & Pengaturan Akun)
+model AccountSecurityLog {
+  id                     String    @id @default(uuid())
+  userId                 String    @map("user_id")
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jenis_aksi             String    // UBAH_PIN, UBAH_NOMOR_HP, LOGOUT, HAPUS_AKUN
+  pin_hash_baru          String?
+  konfirmasi_penghapusan Boolean   @default(false)
+  status_eksekusi        String    @default("SUCCESS") // SUCCESS, FAILED
+  waktu_eksekusi         DateTime  @default(now())
+  createdAt              DateTime  @default(now())
+
+  @@map("account_security_logs")
+}
+
+// Tabel app_metadata (US-06 — Profil & Pengaturan Akun)
+model AppMetadata {
+  id                    String    @id @default(uuid())
+  versi_aplikasi        String    @default("1.0.0")
+  url_syarat_ketentuan  String    @default("/terms")
+  url_kebijakan_privasi String    @default("/privacy")
+  waktu_rilis           DateTime  @default(now())
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("app_metadata")
+}
+
+// Tabel supported_ewallet_providers (US-07 — Menghubungkan & Mengelola E-Wallet)
+model SupportedEwalletProvider {
+  id                   String                  @id @default(uuid())
+  kode_provider        String                  @unique // GOPAY, OVO, DANA, SHOPEEPAY, BCA, LINKAJA
+  nama_provider        String
+  url_logo             String?
+  kategori             String                  @default("E-WALLET") // E-WALLET, BANK
+  status_layanan_aktif Boolean                 @default(true)
+  waktu_diperbarui     DateTime                @default(now()) @updatedAt
+  userConnections      UserEwalletConnection[]
+  connectionLogs       EwalletConnectionLog[]
+
+  @@map("supported_ewallet_providers")
+}
+
+// Tabel user_ewallet_connections (US-07 — Menghubungkan & Mengelola E-Wallet)
+model UserEwalletConnection {
+  id                          String                  @id @default(uuid())
+  userId                      String                  @map("user_id")
+  user                        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerId                  String                  @map("provider_id")
+  provider                    SupportedEwalletProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  nomor_akun_ewallet          String
+  saldo_terkini               Float                   @default(0)
+  status_koneksi              String                  @default("CONNECTED") // CONNECTED, DISCONNECTED, EXPIRED, FAILED
+  access_token_encrypted      String?
+  refresh_token_encrypted     String?
+  waktu_token_kadaluarsa      DateTime?
+  waktu_terhubung             DateTime                @default(now())
+  waktu_sinkronisasi_terakhir DateTime                @default(now())
+  createdAt                   DateTime                @default(now())
+  updatedAt                   DateTime                @updatedAt
+  consents                    EwalletAccessConsent[]
+  recommendationItems         AiRecommendationItem[]
+
+  @@map("user_ewallet_connections")
+}
+
+// Tabel ewallet_access_consents (US-07 — Menghubungkan & Mengelola E-Wallet)
+model EwalletAccessConsent {
+  id                         String                @id @default(uuid())
+  connectionId               String                @map("connection_id")
+  connection                 UserEwalletConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  userId                     String                @map("user_id")
+  ruang_lingkup_akses        String                @default("READ_BALANCE,READ_TRANSACTIONS")
+  tujuan_penggunaan          String                @default("Agregasi saldo dan riwayat transaksi pada U-LET")
+  status_persetujuan         Boolean               @default(true)
+  waktu_disetujui            DateTime              @default(now())
+  waktu_berakhir_persetujuan DateTime?
+  waktu_dicabut              DateTime?
+  createdAt                  DateTime              @default(now())
+
+  @@map("ewallet_access_consents")
+}
+
+// Tabel ewallet_connection_logs (US-07 — Menghubungkan & Mengelola E-Wallet)
+model EwalletConnectionLog {
+  id               String                   @id @default(uuid())
+  userId           String                   @map("user_id")
+  user             User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerId       String                   @map("provider_id")
+  provider         SupportedEwalletProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  jenis_aktivitas  String                   // CONNECT, REAUTH, DISCONNECT, SYNC_FAILED
+  status_hasil     String                   @default("SUCCESS") // SUCCESS, FAILED, CANCELLED
+  keterangan_pesan String
+  waktu_aktivitas  DateTime                 @default(now())
+  createdAt        DateTime                 @default(now())
+
+  @@map("ewallet_connection_logs")
+}
+
+// Tabel transfer_transactions (US-09 — Transfer Setup, AI Allocation & Execution)
+model TransferTransaction {
+  id                       String                     @id @default(uuid())
+  userId                   String                     @map("user_id")
+  user                     User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kode_referensi_transaksi String                     @unique
+  idempotency_key          String                     @unique
+  jenis_tujuan             String                     // "BANK", "EWALLET", "ANTAR_ULET"
+  provider_tujuan          String                     // "BCA", "GoPay", "U-LET", etc.
+  nomor_rekening_tujuan    String
+  nama_penerima            String
+  nominal_transfer         Float
+  total_biaya_admin        Float                      @default(0)
+  total_debit_keseluruhan  Float
+  kategori_transaksi       String?
+  metode_alokasi           String                     @default("SINGLE") // "SINGLE", "SMART_AI", "MANUAL"
+  terverifikasi_pin        Boolean                    @default(false)
+  status_transaksi         String                     @default("SUCCESS") // "PENDING", "SUCCESS", "FAILED", "REFUND_PENDING", "REFUNDED"
+  catatan_transaksi        String?
+  waktu_dibuat             DateTime                   @default(now())
+  waktu_selesai            DateTime?
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+  allocations              TransferSourceAllocation[]
+
+  @@map("transfer_transactions")
+}
+
+// Tabel transfer_source_allocations (US-09 — Transfer Setup, AI Allocation & Execution)
+model TransferSourceAllocation {
+  id                       String              @id @default(uuid())
+  transferTransactionId    String              @map("transfer_transaction_id")
+  transaction              TransferTransaction @relation(fields: [transferTransactionId], references: [id], onDelete: Cascade)
+  userId                   String              @map("user_id")
+  connectionId             String?             @map("connection_id")
+  nama_sumber              String              // "U-LET", "GoPay", "OVO", "DANA", "ShopeePay", "BCA", etc.
+  disarankan_ai            Boolean             @default(false)
+  nominal_alokasi_pokok    Float
+  biaya_admin_sumber       Float               @default(0)
+  total_debit_sumber       Float
+  status_debit             String              @default("SUCCESS") // "PENDING", "SUCCESS", "FAILED", "REVERSED"
+  nomor_referensi_provider String?
+  waktu_eksekusi_debit     DateTime            @default(now())
+  createdAt                DateTime            @default(now())
+
+  @@map("transfer_source_allocations")
+}
+
+// Tabel topup_payment_methods (US-10 — Top Up Saldo U-Let)
+model TopupPaymentMethod {
+  id              String             @id @default(uuid())
+  kode_metode     String             @unique
+  nama_metode     String
+  kategori_metode String             // "REKOMENDASI_UTAMA", "METODE_ALTERNATIF"
+  jenis_kanal     String             // "RETAIL_OUTLET", "BANK_TRANSFER", "CONNECTED_EWALLET", "QRIS"
+  batas_minimum   Float              @default(10000)
+  batas_maksimum  Float              @default(10000000)
+  biaya_admin     Float              @default(0)
+  status_aktif    Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  transactions    TopupTransaction[]
+
+  @@map("topup_payment_methods")
+}
+
+// Tabel topup_transactions (US-10 — Top Up Saldo U-Let)
+model TopupTransaction {
+  id                  String              @id @default(uuid())
+  userId              String              @map("user_id")
+  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentMethodId     String?             @map("payment_method_id")
+  paymentMethod       TopupPaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  kode_transaksi_unik String              @unique
+  nominal_topup       Float
+  biaya_admin         Float               @default(0)
+  total_pembayaran    Float
+  kode_pembayaran     String?
+  batas_waktu_bayar   DateTime?
+  status_transaksi    String              @default("SUCCESS") // "PENDING", "SUCCESS", "EXPIRED", "FAILED"
+  referensi_provider  String?
+  metode_pembayaran   String              @default("SINGLE") // "SINGLE", "MULTI_PAYMENT"
+  rincian_sumber      String?             // JSON string of allocated sources
+  waktu_dibuat        DateTime            @default(now())
+  waktu_dibayar       DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@map("topup_transactions")
+}
+
+// Tabel ulet_internal_wallets (US-10 — Top Up Saldo U-Let)
+model UletInternalWallet {
+  id               String   @id @default(uuid())
+  userId           String   @unique @map("user_id")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  saldo_aktif      Float    @default(0)
+  waktu_diperbarui DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("ulet_internal_wallets")
+}
+
+// Tabel faq_categories (US-24 — FAQ U-LET)
+model FaqCategory {
+  id               Int           @id @default(autoincrement())
+  category_name    String
+  slug             String        @unique
+  description      String?
+  has_feature_menu Boolean       @default(true)
+  display_order    Int           @default(0)
+  is_active        Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  features         FaqFeature[]
+  questions        FaqQuestion[]
+
+  @@map("faq_categories")
+}
+
+// Tabel faq_features (US-24 — FAQ U-LET)
+model FaqFeature {
+  id            Int           @id @default(autoincrement())
+  categoryId    Int           @map("category_id")
+  category      FaqCategory   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  feature_name  String
+  slug          String        @unique
+  description   String?
+  display_order Int           @default(0)
+  is_active     Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  questions     FaqQuestion[]
+
+  @@map("faq_features")
+}
+
+// Tabel faq_questions (US-24 — FAQ U-LET)
+model FaqQuestion {
+  id            Int          @id @default(autoincrement())
+  categoryId    Int          @map("category_id")
+  category      FaqCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  featureId     Int?         @map("feature_id")
+  feature       FaqFeature?  @relation(fields: [featureId], references: [id], onDelete: SetNull)
+  question_text String
+  slug          String       @unique
+  keywords      String?
+  display_order Int          @default(0)
+  is_published  Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  answer        FaqAnswer?
+
+  @@map("faq_questions")
+}
+
+// Tabel faq_answers (US-24 — FAQ U-LET)
+model FaqAnswer {
+  id             Int         @id @default(autoincrement())
+  questionId     Int         @unique @map("question_id")
+  question       FaqQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer_content String
+  content_format String      @default("markdown")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@map("faq_answers")
+}
+
+// Tabel provider_promos (US-11 — Smart AI Recommendation)
+model ProviderPromo {
+  id                      String                  @id @default(uuid())
+  kode_provider           String                  @map("kode_provider") // GOPAY, OVO, DANA, SHOPEEPAY, BCA, ULET
+  jenis_transaksi_berlaku String                  @map("jenis_transaksi_berlaku") // QRIS, TRANSFER, TOP_UP
+  judul_promo             String                  @map("judul_promo")
+  jenis_keuntungan        String                  @map("jenis_keuntungan") // DISKON_LANGSUNG, CASHBACK, GRATIS_ADMIN
+  nilai_keuntungan        Float                   @map("nilai_keuntungan")
+  minimum_transaksi       Float                   @map("minimum_transaksi")
+  maksimal_keuntungan     Float                   @map("maksimal_keuntungan")
+  status_terverifikasi    Boolean                 @default(true) @map("status_terverifikasi")
+  waktu_mulai_berlaku     DateTime                @map("waktu_mulai_berlaku")
+  waktu_selesai_berlaku   DateTime                @map("waktu_selesai_berlaku")
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+  recommendationItems     AiRecommendationItem[]
+
+  @@map("provider_promos")
+}
+
+// Tabel ai_recommendation_sessions (US-11 — Smart AI Recommendation)
+model AiRecommendationSession {
+  id                          String                  @id @default(uuid())
+  userId                      String                  @map("user_id")
+  user                        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jenis_transaksi             String                  @map("jenis_transaksi") // QRIS, TRANSFER, TOP_UP
+  nominal_transaksi           Float                   @map("nominal_transaksi")
+  status_ketersediaan         String                  @map("status_ketersediaan") // AVAILABLE, NOT_AVAILABLE
+  apakah_multi_wallet         Boolean                 @default(false) @map("apakah_multi_wallet")
+  total_estimasi_biaya_admin  Float                   @default(0) @map("total_estimasi_biaya_admin")
+  total_estimasi_keuntungan   Float                   @default(0) @map("total_estimasi_keuntungan")
+  alasan_rekomendasi          String                  @map("alasan_rekomendasi")
+  keputusan_pengguna          String                  @default("ACCEPTED_AI") @map("keputusan_pengguna") // ACCEPTED_AI, OVERRIDDEN_MANUAL, CANCELLED
+  waktu_dianalisis            DateTime                @default(now()) @map("waktu_dianalisis")
+  createdAt                   DateTime                @default(now())
+  updatedAt                   DateTime                @updatedAt
+  items                       AiRecommendationItem[]
+
+  @@map("ai_recommendation_sessions")
+}
+
+// Tabel ai_recommendation_items (US-11 — Smart AI Recommendation)
+model AiRecommendationItem {
+  id                          String                  @id @default(uuid())
+  recommendationSessionId     String                  @map("recommendation_session_id")
+  session                     AiRecommendationSession @relation(fields: [recommendationSessionId], references: [id], onDelete: Cascade)
+  userId                      String                  @map("user_id")
+  user                        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId                String?                 @map("connection_id")
+  connection                  UserEwalletConnection?  @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  promoId                     String?                 @map("promo_id")
+  promo                       ProviderPromo?          @relation(fields: [promoId], references: [id], onDelete: SetNull)
+  saldo_terbaca_saat_analisis Float                   @map("saldo_terbaca_saat_analisis")
+  nominal_alokasi_disarankan  Float                   @map("nominal_alokasi_disarankan")
+  estimasi_biaya_admin        Float                   @default(0) @map("estimasi_biaya_admin")
+  estimasi_keuntungan_item    Float                   @default(0) @map("estimasi_keuntungan_item")
+  urutan_prioritas            Int                     @default(1) @map("urutan_prioritas")
+  createdAt                   DateTime                @default(now())
+  updatedAt                   DateTime                @updatedAt
+
+  @@map("ai_recommendation_items")
+}
