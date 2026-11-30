@@ -127,6 +127,19 @@ export const ServicesGrid: React.FC<ServicesGridProps> = ({ onSelectService }) =
         </svg>
       ),
     },
+    {
+      id: "withdraw",
+      name: "Tarik Dana",
+      desc: "Withdraw saldo",
+      iconBg: "bg-[#eaf4ff]",
+      iconColor: "text-[#2463eb]",
+      action: () => onSelectService("Withdraw"),
+      icon: (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      ),
+    },
   ];
 
   return (
@@ -138,12 +151,12 @@ export const ServicesGrid: React.FC<ServicesGridProps> = ({ onSelectService }) =
           <p className="text-xs text-[#71858a]">Pilih layanan untuk kebutuhan finansial sehari-hari.</p>
         </div>
         <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-[#e1eff0] text-[#286674] tracking-wide">
-          8 LAYANAN
+          9 LAYANAN
         </span>
       </div>
 
-      {/* Services Grid (WF 5: 6 per baris, ganti baris bila lebih) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
+      {/* Services Grid (WF 5: Multi-layanan) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2.5 sm:gap-3">
         {services.map((item) => (
           <button
             key={item.id}

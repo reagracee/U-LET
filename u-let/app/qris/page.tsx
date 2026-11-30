@@ -1,11 +1,12 @@
 import { Metadata } from "next";
-import { AiRecommendationContainer } from "@/modules/ai recommendation";
+import { QrisContainer } from "@/modules/qris";
 
 export const metadata: Metadata = {
-  title: "Pembayaran QRIS — Smart AI Recommendation | U-LET",
-  description: "Pembayaran QRIS cerdas dengan optimasi alokasi likuiditas dan promo provider mitra U-LET.",
+  title: "Scan & Bayar QRIS — Smart Auto-Split | U-LET",
+  description:
+    "Pemindaian QRIS, Draggable Promo Hub, dan Smart Auto-Split Engine U-LET dengan settlement SNAP BI.",
 };
 
 export default function QrisPage() {
-  return <AiRecommendationContainer />;
+  return <QrisContainer />;
 }

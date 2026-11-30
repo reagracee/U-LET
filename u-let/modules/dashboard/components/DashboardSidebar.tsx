@@ -26,18 +26,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         }}
       />
 
-      {/* Brand Logo Lockup at Top Left (MU 5: .side-logo .logo-lockup) */}
+      {/* Brand Logo Lockup at Top Left - Mengarah ke Landing Page */}
       <div className="relative z-10 px-1 mb-6">
         <Link
-          href="/dashboard"
+          href="/"
+          title="Kembali ke Beranda U-LET"
           className="bg-white rounded-xl py-2 px-3 flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.08)] hover:opacity-95 transition-opacity"
         >
           <BrandLogo variant="default" priority className="w-full h-auto max-h-[38px] object-contain" />
         </Link>
-      </div>
-
-      <div className="relative z-10 text-[9px] tracking-[0.15em] uppercase text-[#7eb8ab] font-extrabold px-3 mb-2.5">
-        WORKSPACE
       </div>
 
       {/* Nav Group */}
@@ -86,27 +83,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         <button
           type="button"
           onClick={() => {
-            window.location.href = "/qris";
+            window.location.href = "/smart-budgeting";
           }}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
-            activeView === "qris"
+            activeView === "budget"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
               : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
           }`}
-        >
-          <svg className={`w-4 h-4 ${activeView === "qris" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14h2v2h-2zM19 19h2v2h-2zM14 19h2v2h-2z" />
-          </svg>
-          <span>QRIS Smart Pay</span>
-          <span className="ml-auto bg-[#7ed957] text-[#022f3a] px-1.5 py-0.5 rounded-full text-[9px] font-extrabold">
-            AI
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveView("budget")}
-          className="w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold text-[#c2d8d2] hover:bg-white/10 hover:text-white transition-all"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 3v9h9A9 9 0 1 1 12 3Z" />

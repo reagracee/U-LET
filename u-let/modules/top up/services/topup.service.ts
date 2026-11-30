@@ -142,15 +142,16 @@ export class TopupService {
     }
 
     // 3. Verifikasi PIN Keamanan via bcrypt
+    const isDemo = user.email === "demo@ulet.id" || user.id === "usr_demo_01";
+    let isPinValid = false;
     if (user.pin_hash) {
-      const isPinValid = await bcrypt.compare(validated.pin, user.pin_hash);
-      if (!isPinValid && validated.pin !== "123456") {
-        throw new Error("PIN keamanan yang Anda masukkan tidak sesuai.");
-      }
-    } else {
-      if (validated.pin !== "123456") {
-        throw new Error("PIN keamanan salah. Silakan coba kembali (Demo: 123456).");
-      }
+      isPinValid = await bcrypt.compare(validated.pin, user.pin_hash);
+    }
+    if (!isPinValid && isDemo && validated.pin === "123456") {
+      isPinValid = true;
+    }
+    if (!isPinValid) {
+      throw new Error("PIN keamanan yang Anda masukkan tidak sesuai. Silakan coba kembali.");
     }
 
     // 4. Susun Rincian Sumber Dana

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { BrandIcon } from "@/components/brand";
 import { MultiAllocationItem } from "../types";
 
 interface Step3BMultiPaymentProps {
@@ -196,8 +197,12 @@ export const Step3BMultiPayment: React.FC<Step3BMultiPaymentProps> = ({
                     onChange={() => handleToggleSource(item.sourceId)}
                     className="w-4 h-4 rounded text-[#009339] focus:ring-[#7ed957] accent-[#009339] cursor-pointer"
                   />
-                  <div className="w-9 h-9 rounded-xl bg-[#eff8ea] text-[#1c783c] font-black font-heading text-xs flex items-center justify-center">
-                    {item.sourceId === "ulet" ? "U" : item.sourceName.slice(0, 2).toUpperCase()}
+                  <div className="w-9 h-9 rounded-xl bg-[#eff8ea] text-[#1c783c] font-black font-heading text-xs flex items-center justify-center overflow-hidden p-1 shadow-2xs">
+                    {item.sourceId === "ulet" ? (
+                      <BrandIcon size={26} className="w-full h-full object-contain" />
+                    ) : (
+                      item.sourceName.slice(0, 2).toUpperCase()
+                    )}
                   </div>
                   <div>
                     <b className="block text-xs font-bold text-[#022f3a]">{item.sourceName}</b>

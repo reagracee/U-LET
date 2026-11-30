@@ -87,8 +87,12 @@ export const ProfileMainView: React.FC<ProfileMainViewProps> = ({
       >
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
           {/* Avatar Besar */}
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-[#67c18d] via-[#8ae160] to-[#c4eea9] text-[#073b43] font-black text-xl sm:text-2xl grid place-items-center shrink-0 shadow-md border-2 border-white">
-            {initials}
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-[#67c18d] via-[#8ae160] to-[#c4eea9] text-[#073b43] font-black text-xl sm:text-2xl grid place-items-center shrink-0 shadow-md border-2 border-white overflow-hidden">
+            {profile.urlFotoProfil ? (
+              <img src={profile.urlFotoProfil} alt={profile.namaLengkap} className="w-full h-full object-cover" />
+            ) : (
+              initials
+            )}
           </div>
 
           <div className="space-y-1.5">

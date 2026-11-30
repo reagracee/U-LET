@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import { TransferReceiptData } from "../types";
 import { BrandLogo } from "@/components/brand";
+import { downloadReceiptAsPng } from "@/lib/receipt-download";
 
 interface Step6ResultProps {
   receipt: TransferReceiptData;
@@ -17,6 +18,7 @@ export const Step6Result: React.FC<Step6ResultProps> = ({
   onClose,
   showToast,
 }) => {
+  const receiptCardRef = useRef<HTMLDivElement>(null);
   const isSuccess = receipt.success;
 
   const formattedAmount = new Intl.NumberFormat("id-ID", {
@@ -32,16 +34,51 @@ export const Step6Result: React.FC<Step6ResultProps> = ({
       ? "Transfer E-Wallet"
       : "Antar U-LET";
 
-  // Download Bukti Transfer
-  const handleDownload = () => {
-    showToast("Mengunduh bukti transfer resmi...");
-    window.print();
+  // Download Bukti Transfer PNG
+  const handleDownload = async () => {
+    showToast("Mengunduh bukti resmi transfer U-LET (.png)...");
+    try {
+      const refCode = receipt.referenceNumber || receipt.transactionId || `TRF-${Date.now()}`;
+      await downloadReceiptAsPng(
+        receiptCardRef.current,
+        `bukti-transfer-${refCode}.png`,
+        {
+          title: "Bukti Transfer Digital",
+          amount: formattedAmount,
+          date:
+            new Date(receipt.timestamp).toLocaleString("id-ID", {
+              timeZone: "Asia/Jakarta",
+            }) + " WIB",
+          refNumber: refCode,
+          status: isSuccess ? "BERHASIL" : "GAGAL",
+          details: [
+            { label: "Jenis Layanan", value: destinationLabel },
+            { label: "Tujuan", value: `${receipt.provider} - ${receipt.recipientName}` },
+            { label: "Nomor Akun / Rekening", value: receipt.targetNumber },
+            {
+              label: "Metode",
+              value:
+                receipt.paymentMethod === "SINGLE"
+                  ? "Single Source"
+                  : "Multi-Payment",
+            },
+          ],
+        }
+      );
+      showToast("Bukti Transfer berhasil diunduh dalam format PNG.");
+    } catch (err) {
+      console.error(err);
+      showToast("Gagal mengunduh gambar bukti Transfer.");
+    }
   };
 
   return (
     <div className="success-screen space-y-4 max-w-[560px] mx-auto animate-scaleUp">
       {/* Receipt Card Resmi (WF 9 Step 6A / 6B) */}
-      <div className="bg-white border border-[#e1ebe4] rounded-3xl p-6 sm:p-7 shadow-lg text-left relative overflow-hidden">
+      <div
+        ref={receiptCardRef}
+        className="bg-white border border-[#e1ebe4] rounded-3xl p-6 sm:p-7 shadow-lg text-left relative overflow-hidden"
+      >
         {/* Header Receipt: Brand Logo & Title */}
         <div className="flex flex-col items-center justify-center text-center pb-4 border-b border-[#edf2ee]">
           <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-[#eef3ef] mb-2">

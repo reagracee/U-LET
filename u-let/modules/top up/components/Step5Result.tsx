@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import { BrandLogo } from "@/components/brand";
 import { TopupReceiptData } from "../types";
+import { downloadReceiptAsPng } from "@/lib/receipt-download";
 
 interface Step5ResultProps {
   receipt: TopupReceiptData;
@@ -17,6 +18,7 @@ export const Step5Result: React.FC<Step5ResultProps> = ({
   onAgain,
   showToast,
 }) => {
+  const receiptCardRef = useRef<HTMLElement>(null);
   const isSuccess = receipt.success;
 
   const formattedAmount = new Intl.NumberFormat("id-ID", {
@@ -31,15 +33,44 @@ export const Step5Result: React.FC<Step5ResultProps> = ({
     timeZone: "Asia/Jakarta",
   }).format(new Date(receipt.timestamp)) + " WIB";
 
-  const handleDownload = () => {
-    showToast("Mengunduh bukti resmi Top Up U-LET (PNG)...");
-    window.print();
+  const handleDownload = async () => {
+    showToast("Mengunduh bukti resmi Top Up U-LET (.png)...");
+    try {
+      await downloadReceiptAsPng(
+        receiptCardRef.current,
+        `bukti-topup-${receipt.referenceNumber || Date.now()}.png`,
+        {
+          title: "Bukti Top Up U-LET",
+          amount: formattedAmount,
+          date: formattedDate,
+          refNumber: receipt.referenceNumber || `TOP-${Date.now()}`,
+          status: isSuccess ? "BERHASIL" : "GAGAL",
+          details: [
+            { label: "Jenis Transaksi", value: "Top Up U-LET" },
+            { label: "Tujuan", value: "U-LET" },
+            { label: "Nomor Telepon / ID", value: receipt.userPhone },
+            { label: "Kategori Transaksi", value: "Lainnya" },
+            {
+              label: "Metode",
+              value: receipt.mode === "single" ? "Single Source" : "Multi-Payment",
+            },
+          ],
+        }
+      );
+      showToast("Bukti Top Up berhasil diunduh dalam format PNG.");
+    } catch (err) {
+      console.error(err);
+      showToast("Gagal mengunduh gambar bukti Top Up.");
+    }
   };
 
   return (
     <div className={`success-screen max-w-[540px] mx-auto space-y-4 py-2 animate-scaleUp ${isSuccess ? "is-success" : "is-failed"}`}>
       {/* Official Receipt Card (WF 10 Step 5A / 5B) */}
-      <section className="receipt-card p-6 sm:p-7 rounded-3xl border border-[#dfe8e0] bg-white shadow-lg text-left relative overflow-hidden">
+      <section
+        ref={receiptCardRef}
+        className="receipt-card p-6 sm:p-7 rounded-3xl border border-[#dfe8e0] bg-white shadow-lg text-left relative overflow-hidden"
+      >
         {/* Brand Header */}
         <div className="receipt-brand flex flex-col items-center justify-center text-center pb-3">
           <div className="receipt-brand-panel px-5 py-3 rounded-2xl bg-white border border-[#edf3ee] shadow-sm mb-2 flex items-center justify-center">

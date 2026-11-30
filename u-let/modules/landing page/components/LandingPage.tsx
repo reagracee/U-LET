@@ -15,9 +15,24 @@ export default function LandingPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"daftar" | "masuk">("daftar");
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [loggedInUser, setLoggedInUser] = useState<{ id: string; nama: string; email: string } | null>(null);
 
-  // Inisialisasi status sesi pembukaan aplikasi (US-01 & User Flow: web_session_state)
+  // Inisialisasi status sesi dan cek apakah user sudah login
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const savedUser = localStorage.getItem("u_let_user");
+      if (savedUser) {
+        try {
+          const parsed = JSON.parse(savedUser);
+          if (parsed && (parsed.id || parsed.nama)) {
+            setLoggedInUser(parsed);
+          }
+        } catch (e) {
+          console.warn("Gagal parse u_let_user di landing page:", e);
+        }
+      }
+    }
+
     async function initSession() {
       try {
         const storedSessionId = localStorage.getItem("u_let_session_id") || undefined;
@@ -73,18 +88,31 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white text-[#022f3a] font-['Roboto',sans-serif] selection:bg-[#7ed957]/30 selection:text-[#022f3a]">
       {/* Header stay at top */}
-      <Header onActionClick={handleActionClick} />
+      <Header
+        onActionClick={handleActionClick}
+        isLoggedIn={Boolean(loggedInUser)}
+        onGoToDashboard={() => router.push("/dashboard")}
+      />
 
       {/* Main Content Sections */}
       <main>
         {/* Section 1: Beranda / Hero */}
-        <HeroSection onActionClick={handleActionClick} />
+        <HeroSection
+          onActionClick={handleActionClick}
+          isLoggedIn={Boolean(loggedInUser)}
+          userName={loggedInUser?.nama}
+          onGoToDashboard={() => router.push("/dashboard")}
+        />
 
         {/* Section 2: Profil (Tentang U-LET, Kenapa U-LET, Creator U-LET) */}
         <ProfileSection />
 
         {/* Section 3: Layanan (Multi-Wallet, Subscription, Smart Budgeting) */}
-        <ServicesSection onActionClick={handleActionClick} />
+        <ServicesSection
+          onActionClick={handleActionClick}
+          isLoggedIn={Boolean(loggedInUser)}
+          onGoToDashboard={() => router.push("/dashboard")}
+        />
       </main>
 
       {/* Section 4: Footer */}

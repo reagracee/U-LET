@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 interface Step4PinProps {
   amount: number;
@@ -55,6 +55,35 @@ export const Step4Pin: React.FC<Step4PinProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  // Listen to physical keyboard events (0-9, Backspace, Delete/Escape, Enter)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isSubmitting) return;
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
+        if ((e.target as HTMLElement).getAttribute("type") !== "checkbox") return;
+      }
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setPin((prev) => (prev.length < 6 ? prev + e.key : prev));
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setPin((prev) => prev.slice(0, -1));
+      } else if (e.key === "Delete" || e.key === "Escape") {
+        e.preventDefault();
+        setPin("");
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (pin.length === 6) {
+          handleConfirm();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [pin, isSubmitting, simulateFailure]);
 
   return (
     <div className="pin-card max-w-[440px] mx-auto text-center space-y-4 py-2 animate-fadeIn">
@@ -132,9 +161,6 @@ export const Step4Pin: React.FC<Step4PinProps> = ({
           />
           <span>Simulasikan satu sumber gagal (rollback)</span>
         </label>
-        <p className="help text-[11px] text-[#829592] mt-1">
-          Keterangan PIN demo: <b className="text-[#022f3a]">123456</b>
-        </p>
       </div>
 
       {/* Footer Actions */}

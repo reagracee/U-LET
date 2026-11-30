@@ -317,7 +317,7 @@ export const DashboardContainer: React.FC = () => {
               } else if (serviceName === "Top Up") {
                 setActiveModal("topup");
               } else if (serviceName === "QRIS" || serviceName === "Scan QRIS") {
-                setActiveModal("qris");
+                router.push("/qris");
               } else {
                 showToast(`Membuka modul layanan ${serviceName}`);
               }
@@ -343,8 +343,8 @@ export const DashboardContainer: React.FC = () => {
         </main>
       </div>
 
-      {/* Menu QRIS Floating Action Button (WF 5: Pojok Bawah Kanan, Stay/Non-Scroll) */}
-      <QrisFab onScanClick={() => setActiveModal("qris")} />
+      {/* Menu QRIS Floating Action Button (WF 5 & WF 8: Navigasi ke halaman QRIS) */}
+      <QrisFab onScanClick={() => router.push("/qris")} />
 
       {/* Transfer Full Modal (US-09) */}
       <TransferContainer

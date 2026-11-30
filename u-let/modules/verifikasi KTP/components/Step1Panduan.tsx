@@ -329,12 +329,22 @@ export const Step1Panduan: React.FC<Step1PanduanProps> = ({
         <div className="pt-6 space-y-2.5">
           <button
             type="button"
+            disabled={completedCount < 3}
             onClick={onStartVerification}
-            className="w-full py-3.5 px-6 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm font-extrabold hover:bg-[#6ecb47] transition-all shadow-md shadow-[#7ed957]/20 flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+            className={`w-full py-3.5 px-6 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition-all ${
+              completedCount === 3
+                ? "bg-[#7ed957] hover:bg-[#6ecb47] text-[#022f3a] shadow-md shadow-[#7ed957]/20 cursor-pointer active:scale-98"
+                : "bg-[#e0ece0] text-[#8d9e94] cursor-not-allowed opacity-75"
+            }`}
           >
-            <span>Mulai verifikasi</span>
+            <span>Mulai verifikasi {completedCount < 3 ? `(${completedCount}/3)` : ""}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           </button>
+          {completedCount < 3 && (
+            <p className="text-[10px] text-amber-700 text-center font-medium">
+              Centang semua poin persiapan (3/3) di atas sebelum memulai verifikasi.
+            </p>
+          )}
 
           {/* Opsi Deferred e-KYC (Verify Later) */}
           <button

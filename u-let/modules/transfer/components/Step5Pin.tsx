@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 interface Step5PinProps {
   amount: number;
@@ -56,6 +56,35 @@ export const Step5Pin: React.FC<Step5PinProps> = ({
     }
   };
 
+  // Keyboard listener for 0-9, Backspace, Delete/Escape, Enter
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isSubmitting) return;
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
+        if ((e.target as HTMLElement).getAttribute("type") !== "checkbox") return;
+      }
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setPin((prev) => (prev.length < 6 ? prev + e.key : prev));
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setPin((prev) => prev.slice(0, -1));
+      } else if (e.key === "Delete" || e.key === "Escape") {
+        e.preventDefault();
+        setPin("");
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (pin.length === 6) {
+          handleConfirm();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [pin, isSubmitting, simulateFailure]);
+
   return (
     <div className="pin-card max-w-[450px] mx-auto text-center space-y-4 animate-fadeIn">
       {/* Icon Lock (WF 9 Step 5) */}
@@ -93,7 +122,7 @@ export const Step5Pin: React.FC<Step5PinProps> = ({
       </div>
 
       <div className="text-[11px] font-bold text-[#82938f]">
-        {pin.length}/6 digit (PIN Demo: 123456)
+        {pin.length}/6 digit
       </div>
 
       {/* Numeric Keypad 3x4 (WF 9 Step 5) */}

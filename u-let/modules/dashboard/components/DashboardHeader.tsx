@@ -27,10 +27,10 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-30 h-20 w-full bg-[#f8fbf6]/90 backdrop-blur-md border-b border-[#022f3a]/10 flex items-center justify-between px-6 sm:px-9 transition-all">
-      {/* Topbar Left: Breadcrumb */}
+      {/* Topbar Left: Title */}
       <div className="flex items-center gap-3">
         <span className="text-xs text-[#819398]">
-          Workspace &nbsp;/&nbsp; <b className="text-[#022f3a]">Dashboard</b>
+          <b className="text-[#022f3a] text-sm">Dashboard</b>
         </span>
       </div>
 

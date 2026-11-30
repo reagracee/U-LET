@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { BrandIcon } from "@/components/brand";
 import { FundingSource } from "../types";
 
 interface Step3ASingleSourceProps {
@@ -86,8 +87,12 @@ export const Step3ASingleSource: React.FC<Step3ASingleSourceProps> = ({
               }`}
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#eff8ea] text-[#1c783c] font-black font-heading text-xs flex items-center justify-center">
-                  {source.id === "ulet" ? "U" : source.name.slice(0, 2).toUpperCase()}
+                <div className="w-10 h-10 rounded-xl bg-[#eff8ea] text-[#1c783c] font-black font-heading text-xs flex items-center justify-center overflow-hidden p-1 shadow-2xs">
+                  {source.id === "ulet" ? (
+                    <BrandIcon size={28} className="w-full h-full object-contain" />
+                  ) : (
+                    source.name.slice(0, 2).toUpperCase()
+                  )}
                 </div>
                 <div>
                   <b className="block text-xs font-bold text-[#022f3a]">{source.name}</b>

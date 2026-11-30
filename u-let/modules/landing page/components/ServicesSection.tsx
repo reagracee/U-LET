@@ -6,6 +6,8 @@ import { ServiceFeature } from "../types";
 
 interface ServicesSectionProps {
   onActionClick: (action: "daftar" | "masuk") => void;
+  isLoggedIn?: boolean;
+  onGoToDashboard?: () => void;
 }
 
 const SERVICES: ServiceFeature[] = [
@@ -53,7 +55,11 @@ const SERVICES: ServiceFeature[] = [
   },
 ];
 
-export default function ServicesSection({ onActionClick }: ServicesSectionProps) {
+export default function ServicesSection({
+  onActionClick,
+  isLoggedIn = false,
+  onGoToDashboard,
+}: ServicesSectionProps) {
   const renderIcon = (name: string) => {
     switch (name) {
       case "wallet":
@@ -138,13 +144,13 @@ export default function ServicesSection({ onActionClick }: ServicesSectionProps)
                 ))}
               </ul>
 
-              {/* Button: "Coba sekarang", leads to Daftar */}
+              {/* Button: "Coba sekarang", leads to Dashboard if logged in, or Daftar if not */}
               <button
                 type="button"
-                onClick={() => onActionClick("daftar")}
+                onClick={() => (isLoggedIn && onGoToDashboard ? onGoToDashboard() : onActionClick("daftar"))}
                 className="mt-auto w-full py-3 rounded-xl bg-[#7ed957] text-[#022f3a] text-xs sm:text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-md transition-all cursor-pointer active:scale-95"
               >
-                {s.ctaLabel}
+                {isLoggedIn ? "Buka di Dashboard" : s.ctaLabel}
               </button>
             </article>
           ))}

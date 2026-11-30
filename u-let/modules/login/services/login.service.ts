@@ -363,6 +363,88 @@ export class LoginService {
       message: `Kode OTP baru telah dikirimkan ke nomor Anda via ${data.otpChannel}.`,
     };
   }
+
+  /**
+   * Pemulihan Lupa PIN: Masuk langsung dengan kode pemulihan khusus / darurat
+   */
+  static async emergencyLogin(data: { userId: string; deviceId: string }) {
+    const user = await prisma.user.findUnique({
+      where: { id: data.userId },
+    });
+
+    if (!user) {
+      throw new Error("Pengguna tidak ditemukan.");
+    }
+
+    const sessionToken = crypto.randomBytes(32).toString("hex");
+    await prisma.authSession.create({
+      data: {
+        userId: user.id,
+        session_token: sessionToken,
+        percobaan_gagal: 0,
+        terkunci_sampai: null,
+        waktu_login: new Date(),
+      },
+    });
+
+    return {
+      success: true,
+      sessionToken,
+      user: {
+        id: user.id,
+        nama: user.nama,
+        email: user.email,
+        nomor_hp: user.nomor_hp,
+        status_verifikasi: user.status_verifikasi,
+        status_kyc: user.status_kyc,
+        limit_transaksi: user.limit_transaksi,
+      },
+    };
+  }
+
+  /**
+   * Pemulihan Lupa PIN: Setel ulang PIN 6 digit baru dan langsung login
+   */
+  static async resetPinAndLogin(data: {
+    userId: string;
+    newPin: string;
+    deviceId: string;
+  }) {
+    if (!data.newPin || data.newPin.length !== 6 || !/^\d{6}$/.test(data.newPin)) {
+      throw new Error("PIN baru harus terdiri dari tepat 6 angka.");
+    }
+
+    const hashedPin = await bcrypt.hash(data.newPin, 10);
+    const user = await prisma.user.update({
+      where: { id: data.userId },
+      data: { pin_hash: hashedPin },
+    });
+
+    const sessionToken = crypto.randomBytes(32).toString("hex");
+    await prisma.authSession.create({
+      data: {
+        userId: user.id,
+        session_token: sessionToken,
+        percobaan_gagal: 0,
+        terkunci_sampai: null,
+        waktu_login: new Date(),
+      },
+    });
+
+    return {
+      success: true,
+      sessionToken,
+      user: {
+        id: user.id,
+        nama: user.nama,
+        email: user.email,
+        nomor_hp: user.nomor_hp,
+        status_verifikasi: user.status_verifikasi,
+        status_kyc: user.status_kyc,
+        limit_transaksi: user.limit_transaksi,
+      },
+    };
+  }
 }
 
 export default LoginService;

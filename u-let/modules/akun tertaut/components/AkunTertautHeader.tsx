@@ -7,6 +7,7 @@ interface AkunTertautHeaderProps {
   user?: {
     nama?: string | null;
     email?: string | null;
+    statusKyc?: boolean;
   } | null;
   onNotificationClick: () => void;
   onProfileClick: () => void;
@@ -64,7 +65,13 @@ export const AkunTertautHeader: React.FC<AkunTertautHeaderProps> = ({
           </div>
           <div className="hidden sm:block">
             <b className="block font-heading font-bold text-xs leading-none">{displayName}</b>
-            <small className="block text-[10px] text-[#819294] mt-0.5 font-medium">Akun Terverifikasi</small>
+            <small className="block text-[10px] mt-0.5 font-medium">
+              {user?.statusKyc ? (
+                <span className="text-[#009339] font-bold">Akun terverifikasi</span>
+              ) : (
+                <span className="text-[#c08608] font-bold">Akun belum terverifikasi</span>
+              )}
+            </small>
           </div>
           <svg className="w-3.5 h-3.5 text-[#819294] ml-0.5 hidden sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="m6 9 6 6 6-6" />

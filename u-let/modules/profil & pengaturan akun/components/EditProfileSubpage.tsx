@@ -30,6 +30,26 @@ export const EditProfileSubpage: React.FC<EditProfileSubpageProps> = ({
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        alert("Ukuran gambar maksimal 5MB.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        setForm((prev) => ({ ...prev, urlFotoProfil: base64 }));
+        if (typeof window !== "undefined") {
+          localStorage.setItem("u_let_avatar", base64);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Email OTP Splash Overlay State (WF 6)
   const [showEmailSplash, setShowEmailSplash] = useState(false);
@@ -188,23 +208,34 @@ export const EditProfileSubpage: React.FC<EditProfileSubpageProps> = ({
 
         {/* Form Container */}
         <form onSubmit={handleSubmit} className="p-6 sm:p-8 rounded-2xl bg-white border border-[#dce8de] shadow-sm space-y-6">
-          {/* Avatar Profil di Atas Form, Rata Tengah dengan Icon Pensil (WF 6) */}
+          {/* Avatar Profil di Atas Form, Rata Tengah dengan Icon Kamera Upload (WF 6) */}
           <div className="flex flex-col items-center justify-center">
             <div className="relative">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#67c18d] via-[#8ae160] to-[#c4eea9] text-[#073b43] font-black text-3xl grid place-items-center shadow-lg border-4 border-white">
-                {initials}
+              <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#67c18d] via-[#8ae160] to-[#c4eea9] text-[#073b43] font-black text-3xl grid place-items-center shadow-lg border-4 border-white overflow-hidden">
+                {form.urlFotoProfil ? (
+                  <img src={form.urlFotoProfil} alt="Foto Profil" className="w-full h-full object-cover" />
+                ) : (
+                  initials
+                )}
               </div>
               <button
                 type="button"
-                title="Ganti foto profil (simulasi)"
-                onClick={() => alert("Fitur unggah foto avatar profil tersimpan.")}
+                title="Unggah foto profil"
+                onClick={() => fileInputRef.current?.click()}
                 className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#009339] text-white flex items-center justify-center border-2 border-white shadow-md hover:bg-[#007a2f] transition-all cursor-pointer"
               >
                 <Camera className="w-4 h-4 stroke-[2.2]" />
               </button>
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/*"
+                onChange={handleAvatarFile}
+                className="hidden"
+              />
             </div>
             <small className="text-[11px] text-[#819294] mt-2 font-medium">
-              Ketuk kamera untuk mengganti foto profil
+              Ketuk kamera untuk mengunggah foto profil dari perangkat
             </small>
           </div>
 

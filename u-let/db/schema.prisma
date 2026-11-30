@@ -44,6 +44,12 @@ model User {
   internalWallet    UletInternalWallet?
   aiRecommendationSessions AiRecommendationSession[]
   aiRecommendationItems    AiRecommendationItem[]
+  qrisTransactions         QrisTransaction[]
+  qrisWalletAllocations    QrisWalletAllocation[]
+  userBudgets              UserBudget[]
+  budgetCategoryAllocations BudgetCategoryAllocation[]
+  budgetExpenseRecords     BudgetExpenseRecord[]
+  budgetInsightsAndAlerts  BudgetInsightAndAlert[]
 
   @@map("users")
 }
@@ -285,6 +291,7 @@ model UserEwalletConnection {
   updatedAt                   DateTime                @updatedAt
   consents                    EwalletAccessConsent[]
   recommendationItems         AiRecommendationItem[]
+  qrisAllocations             QrisWalletAllocation[]
 
   @@map("user_ewallet_connections")
 }
@@ -553,4 +560,175 @@ model AiRecommendationItem {
   updatedAt                   DateTime                @updatedAt
 
   @@map("ai_recommendation_items")
+}
+
+// ==========================================
+// US-08: QRIS Scanner, Promo Hub, & Smart Auto-Split Engine
+// ==========================================
+
+// Tabel qris_promos (US-08 — Promo Hub QRIS)
+model QrisPromo {
+  id                    String                  @id @default(uuid())
+  kode_promo            String                  @unique @map("kode_promo")
+  nama_provider         String                  @map("nama_provider") // GOPAY, OVO, DANA, SHOPEEPAY, BCA, ULET
+  judul_promo           String                  @map("judul_promo")
+  deskripsi_syarat      String                  @map("deskripsi_syarat")
+  nominal_potongan      Float                   @map("nominal_potongan")
+  minimum_transaksi     Float                   @default(0) @map("minimum_transaksi")
+  status_aktif          Boolean                 @default(true) @map("status_aktif")
+  waktu_berlaku_mulai   DateTime                @default(now()) @map("waktu_berlaku_mulai")
+  waktu_berlaku_selesai DateTime                @map("waktu_berlaku_selesai")
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  allocations           QrisWalletAllocation[]
+
+  @@map("qris_promos")
+}
+
+// Tabel qris_transactions (US-08 — Transaksi QRIS)
+model QrisTransaction {
+  id                     String                  @id @default(uuid())
+  userId                 String                  @map("user_id")
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kode_transaksi_unik    String                  @unique @map("kode_transaksi_unik") // format: ULET-XXXXXX
+  metode_pemindaian      String                  @default("DEMO_SCAN") @map("metode_pemindaian") // LIVE_CAMERA | GALLERY_UPLOAD | DEMO_SCAN
+  payload_qris_mentah    String?                 @map("payload_qris_mentah")
+  nama_merchant          String                  @map("nama_merchant")
+  nmid_merchant          String                  @map("nmid_merchant")
+  kota_merchant          String?                 @map("kota_merchant")
+  kategori_transaksi     String?                 @map("kategori_transaksi")
+  total_tagihan          Float                   @map("total_tagihan")
+  total_diskon_promo     Float                   @default(0) @map("total_diskon_promo")
+  total_bayar_akhir      Float                   @map("total_bayar_akhir")
+  mode_alokasi           String                  @default("SMART_AUTO_SPLIT") @map("mode_alokasi") // SMART_AUTO_SPLIT | CUSTOM_MANUAL
+  terverifikasi_pin      Boolean                 @default(false) @map("terverifikasi_pin")
+  status_settlement_snap String                  @default("SETTLED") @map("status_settlement_snap") // PENDING | SETTLED | ROLLED_BACK | FAILED
+  catatan_kegagalan      String?                 @map("catatan_kegagalan")
+  waktu_transaksi        DateTime                @default(now()) @map("waktu_transaksi")
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  allocations            QrisWalletAllocation[]
+
+  @@map("qris_transactions")
+}
+
+// Tabel qris_wallet_allocations (US-08 — Rincian Pemotongan Saldo Per E-Wallet)
+model QrisWalletAllocation {
+  id                      String                  @id @default(uuid())
+  qrisTransactionId       String                  @map("qris_transaction_id")
+  transaction             QrisTransaction         @relation(fields: [qrisTransactionId], references: [id], onDelete: Cascade)
+  userId                  String                  @map("user_id")
+  user                    User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId            String?                 @map("connection_id")
+  connection              UserEwalletConnection?  @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  nama_provider           String                  @map("nama_provider") // GoPay, OVO, DANA, ShopeePay, BCA, U-LET
+  promoId                 String?                 @map("promo_id")
+  promo                   QrisPromo?              @relation(fields: [promoId], references: [id], onDelete: SetNull)
+  nominal_alokasi         Float                   @map("nominal_alokasi")
+  nominal_potongan_promo  Float                   @default(0) @map("nominal_potongan_promo")
+  status_debit_provider   String                  @default("SUCCESS") @map("status_debit_provider") // SUCCESS | FAILED | REVERSED
+  referensi_snap_provider String?                 @map("referensi_snap_provider")
+  waktu_eksekusi          DateTime                @default(now()) @map("waktu_eksekusi")
+  createdAt               DateTime                @default(now())
+
+  @@map("qris_wallet_allocations")
+}
+
+// ==========================================
+// US-12: Smart Budgeting & Expense Tracking
+// ==========================================
+
+// Tabel budget_categories (US-12 — Kategori Anggaran)
+model BudgetCategory {
+  id            String                     @id @default(uuid())
+  kode_kategori String                     @unique @map("kode_kategori") // KEBUTUHAN_POKOK, TAGIHAN, KESEHATAN, dll.
+  nama_kategori String                     @map("nama_kategori")
+  ikon_kategori String?                    @map("ikon_kategori")
+  status_aktif  Boolean                    @default(true) @map("status_aktif")
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+  allocations   BudgetCategoryAllocation[]
+
+  @@map("budget_categories")
+}
+
+// Tabel user_budgets (US-12 — Rencana Anggaran Pengguna)
+model UserBudget {
+  id                String                     @id @default(uuid())
+  userId            String                     @map("user_id")
+  user              User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  periode_anggaran  String                     @default("MONTHLY") @map("periode_anggaran") // WEEKLY | MONTHLY
+  total_anggaran    Float                      @map("total_anggaran")
+  total_terpakai    Float                      @default(0) @map("total_terpakai")
+  sisa_anggaran     Float                      @map("sisa_anggaran")
+  tanggal_mulai     DateTime                   @map("tanggal_mulai")
+  tanggal_selesai   DateTime                   @map("tanggal_selesai")
+  status_aktif      Boolean                    @default(true) @map("status_aktif")
+  waktu_dibuat      DateTime                   @default(now()) @map("waktu_dibuat")
+  waktu_diperbarui  DateTime                   @updatedAt @map("waktu_diperbarui")
+  allocations       BudgetCategoryAllocation[]
+  expenseRecords    BudgetExpenseRecord[]
+  insightsAndAlerts BudgetInsightAndAlert[]
+
+  @@map("user_budgets")
+}
+
+// Tabel budget_category_allocations (US-12 — Alokasi Anggaran per Kategori)
+model BudgetCategoryAllocation {
+  id                    String                  @id @default(uuid())
+  budgetId              String                  @map("budget_id")
+  budget                UserBudget              @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  userId                String                  @map("user_id")
+  user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId            String                  @map("category_id")
+  category              BudgetCategory          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  nominal_alokasi       Float                   @map("nominal_alokasi")
+  nominal_terpakai      Float                   @default(0) @map("nominal_terpakai")
+  sisa_kategori         Float                   @map("sisa_kategori")
+  persentase_penggunaan Float                   @default(0) @map("persentase_penggunaan")
+  waktu_diperbarui      DateTime                @updatedAt @map("waktu_diperbarui")
+  expenseRecords        BudgetExpenseRecord[]
+  insightsAndAlerts     BudgetInsightAndAlert[]
+
+  @@map("budget_category_allocations")
+}
+
+// Tabel budget_expense_records (US-12 — Catatan Pengeluaran Anggaran)
+model BudgetExpenseRecord {
+  id                     String                    @id @default(uuid())
+  budgetId               String                    @map("budget_id")
+  budget                 UserBudget                @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  allocationId           String?                   @map("allocation_id")
+  allocation             BudgetCategoryAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  userId                 String                    @map("user_id")
+  user                   User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction_id         String?                   @map("transaction_id")
+  sumber_pencatatan      String                    @default("AUTO_ULET_TRANSACTION") @map("sumber_pencatatan") // AUTO_ULET_TRANSACTION | MANUAL_INPUT
+  judul_pengeluaran      String                    @map("judul_pengeluaran")
+  nominal_pengeluaran    Float                     @map("nominal_pengeluaran")
+  dikategorikan_otomatis Boolean                   @default(true) @map("dikategorikan_otomatis")
+  status_transaksi       String                    @default("SUCCESS") @map("status_transaksi") // SUCCESS
+  waktu_transaksi        DateTime                  @default(now()) @map("waktu_transaksi")
+  createdAt              DateTime                  @default(now())
+
+  @@map("budget_expense_records")
+}
+
+// Tabel budget_insights_and_alerts (US-12 — Smart Insight & Peringatan Anggaran)
+model BudgetInsightAndAlert {
+  id                  String                    @id @default(uuid())
+  budgetId            String                    @map("budget_id")
+  budget              UserBudget                @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  allocationId        String?                   @map("allocation_id")
+  allocation          BudgetCategoryAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  userId              String                    @map("user_id")
+  user                User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ambang_batas_persen Int                       @default(80) @map("ambang_batas_persen") // 80, 100
+  notifikasi_aktif    Boolean                   @default(true) @map("notifikasi_aktif")
+  jenis_insight       String                    @map("jenis_insight") // THRESHOLD_80_REACHED | OVER_BUDGET_100 | TOP_SPENDING_CATEGORY | SAVING_RECOMMENDATION
+  pesan_insight       String                    @map("pesan_insight")
+  sudah_dibaca        Boolean                   @default(false) @map("sudah_dibaca")
+  waktu_dibuat        DateTime                  @default(now()) @map("waktu_dibuat")
+
+  @@map("budget_insights_and_alerts")
 }

@@ -1,6 +1,8 @@
 import { prisma } from "./client";
 import { seedFaqData } from "./seed-faq";
 import { seedPromosData } from "./seed-promos";
+import { seedQrisPromosData } from "./seed-qris-promos";
+import { seedBudgetData } from "./seed-budget";
 import bcrypt from "bcryptjs";
 
 async function seedDemoUser() {
@@ -71,6 +73,8 @@ async function main() {
   await seedDemoUser();
   await seedFaqData();
   await seedPromosData();
+  await seedQrisPromosData();
+  await seedBudgetData();
 
   console.log("\n=== SEEDING SELESAI ===");
 }

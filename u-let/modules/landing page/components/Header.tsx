@@ -6,9 +6,11 @@ import { BrandLogo } from "@/components/brand";
 
 interface HeaderProps {
   onActionClick: (action: "daftar" | "masuk") => void;
+  isLoggedIn?: boolean;
+  onGoToDashboard?: () => void;
 }
 
-export default function Header({ onActionClick }: HeaderProps) {
+export default function Header({ onActionClick, isLoggedIn = false, onGoToDashboard }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const scrollTo = (id: string) => {
@@ -53,21 +55,33 @@ export default function Header({ onActionClick }: HeaderProps) {
           </button>
         </nav>
 
-        {/* Dual CTA Buttons (AC-02, AC-03, AC-04) */}
+        {/* Action Buttons: Tampilkan "Kembali ke U-LET" jika sudah login */}
         <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => onActionClick("masuk")}
-            className="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl border border-[#cdded1] bg-white text-[#022f3a] text-xs sm:text-sm font-bold hover:bg-[#f8fcf5] hover:border-[#009339] transition-all cursor-pointer shadow-sm active:scale-95"
-          >
-            Masuk
-          </button>
-          <button
-            onClick={() => onActionClick("daftar")}
-            className="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-[#7ed957] text-[#022f3a] text-xs sm:text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-lg hover:shadow-[#7ed957]/30 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-          >
-            <span>Daftar Sekarang</span>
-            <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-          </button>
+          {isLoggedIn ? (
+            <button
+              onClick={onGoToDashboard}
+              className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-[#7ed957] text-[#022f3a] text-xs sm:text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-lg hover:shadow-[#7ed957]/30 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+            >
+              <span>Kembali ke U-LET</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => onActionClick("masuk")}
+                className="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl border border-[#cdded1] bg-white text-[#022f3a] text-xs sm:text-sm font-bold hover:bg-[#f8fcf5] hover:border-[#009339] transition-all cursor-pointer shadow-sm active:scale-95"
+              >
+                Masuk
+              </button>
+              <button
+                onClick={() => onActionClick("daftar")}
+                className="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-[#7ed957] text-[#022f3a] text-xs sm:text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-lg hover:shadow-[#7ed957]/30 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              >
+                <span>Daftar Sekarang</span>
+                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            </>
+          )}
 
           {/* Mobile hamburger toggle */}
           <button

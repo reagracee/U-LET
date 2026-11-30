@@ -6,9 +6,17 @@ import { BrandIcon } from "@/components/brand";
 
 interface HeroSectionProps {
   onActionClick: (action: "daftar" | "masuk") => void;
+  isLoggedIn?: boolean;
+  userName?: string;
+  onGoToDashboard?: () => void;
 }
 
-export default function HeroSection({ onActionClick }: HeroSectionProps) {
+export default function HeroSection({
+  onActionClick,
+  isLoggedIn = false,
+  userName,
+  onGoToDashboard,
+}: HeroSectionProps) {
   return (
     <section
       id="beranda"
@@ -24,36 +32,56 @@ export default function HeroSection({ onActionClick }: HeroSectionProps) {
           <div className="lg:col-span-7 max-w-[620px] text-center lg:text-left mx-auto lg:mx-0">
             {/* Eyebrow */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#e3f4db] text-[#009339] text-xs font-black tracking-wider uppercase mb-6 shadow-sm">
-              <span>✦</span> SATU DOMPET. BANYAK KEMUNGKINAN.
+              <span>✦</span> {isLoggedIn ? "SELAMAT DATANG KEMBALI DI U-LET" : "SATU DOMPET. BANYAK KEMUNGKINAN."}
             </div>
 
             {/* Headline */}
-            <h1 className="font-['Raleway'] font-black text-4xl sm:text-5xl lg:text-[58px] leading-[1.08] tracking-tight text-[#022f3a] mb-5">
-              Semua saldomu, <br />
-              <span className="text-[#009339]">satu kendali.</span>
-            </h1>
+            {isLoggedIn ? (
+              <h1 className="font-['Raleway'] font-black text-4xl sm:text-5xl lg:text-[54px] leading-[1.08] tracking-tight text-[#022f3a] mb-5">
+                Halo, {userName?.split(" ")[0] || "Pengguna"}! <br />
+                <span className="text-[#009339]">Dompetmu siap digunakan.</span>
+              </h1>
+            ) : (
+              <h1 className="font-['Raleway'] font-black text-4xl sm:text-5xl lg:text-[58px] leading-[1.08] tracking-tight text-[#022f3a] mb-5">
+                Semua saldomu, <br />
+                <span className="text-[#009339]">satu kendali.</span>
+              </h1>
+            )}
 
             {/* Sub-headline */}
             <p className="text-base sm:text-lg text-[#526b70] leading-relaxed mb-8 max-w-[540px] mx-auto lg:mx-0">
-              Satukan pandangan atas berbagai e-wallet dan rekening. Lihat posisi dana dalam satu
-              tempat, atur sumber pembayaran, dan lebih siap menghadapi tagihan berulang.
+              {isLoggedIn
+                ? "Akun Anda aktif dan terhubung. Pantau posisi saldo terpadu, lakukan transfer multi-wallet, dan kelola anggaran keuangan Anda sekarang."
+                : "Satukan pandangan atas berbagai e-wallet dan rekening. Lihat posisi dana dalam satu tempat, atur sumber pembayaran, dan lebih siap menghadapi tagihan berulang."}
             </p>
 
-            {/* Dual Call to Action Buttons (AC-02, AC-03, AC-04) */}
+            {/* Call to Action Buttons */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 mb-9">
-              <button
-                onClick={() => onActionClick("daftar")}
-                className="px-6 py-3.5 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm sm:text-base font-extrabold hover:bg-[#6ecb47] hover:shadow-xl hover:shadow-[#7ed957]/30 transition-all flex items-center gap-2 cursor-pointer shadow-md active:scale-95"
-              >
-                <span>Mulai gratis</span>
-                <ArrowRight className="w-5 h-5 stroke-[2.5]" />
-              </button>
-              <button
-                onClick={() => onActionClick("masuk")}
-                className="px-6 py-3.5 rounded-xl border border-[#cdded1] bg-white text-[#022f3a] text-sm sm:text-base font-bold hover:bg-[#f8fcf5] hover:border-[#009339] transition-all cursor-pointer shadow-sm active:scale-95"
-              >
-                Sudah punya akun?
-              </button>
+              {isLoggedIn ? (
+                <button
+                  onClick={onGoToDashboard}
+                  className="px-7 py-3.5 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm sm:text-base font-extrabold hover:bg-[#6ecb47] hover:shadow-xl hover:shadow-[#7ed957]/30 transition-all flex items-center gap-2.5 cursor-pointer shadow-md active:scale-95"
+                >
+                  <span>Kembali ke U-LET</span>
+                  <ArrowRight className="w-5 h-5 stroke-[2.5]" />
+                </button>
+              ) : (
+                <>
+                  <button
+                    onClick={() => onActionClick("daftar")}
+                    className="px-6 py-3.5 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm sm:text-base font-extrabold hover:bg-[#6ecb47] hover:shadow-xl hover:shadow-[#7ed957]/30 transition-all flex items-center gap-2 cursor-pointer shadow-md active:scale-95"
+                  >
+                    <span>Mulai gratis</span>
+                    <ArrowRight className="w-5 h-5 stroke-[2.5]" />
+                  </button>
+                  <button
+                    onClick={() => onActionClick("masuk")}
+                    className="px-6 py-3.5 rounded-xl border border-[#cdded1] bg-white text-[#022f3a] text-sm sm:text-base font-bold hover:bg-[#f8fcf5] hover:border-[#009339] transition-all cursor-pointer shadow-sm active:scale-95"
+                  >
+                    Sudah punya akun?
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Proof Badges */}

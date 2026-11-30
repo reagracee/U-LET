@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { BrandIcon } from "@/components/brand";
 import { TransferDestinationType } from "../types";
 
 interface Step1DestinationProps {
@@ -78,10 +79,8 @@ export const Step1Destination: React.FC<Step1DestinationProps> = ({
           onClick={() => onSelectDestination("ULET")}
           className="dest-card min-h-[156px] p-5 rounded-2xl border border-[#dfe9e2] hover:border-[#7ed957] bg-white hover:bg-[#fafdf9] text-left flex flex-col justify-between transition-all group shadow-sm hover:shadow-md cursor-pointer relative overflow-hidden"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[#eaf5ef] text-[#208355] border border-[#d9ecdf] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-            <div className="w-7 h-7 rounded-lg bg-[#7ed957] text-[#022f3a] flex items-center justify-center font-black font-heading text-xs">
-              U
-            </div>
+          <div className="w-12 h-12 rounded-2xl bg-[#eaf5ef] text-[#208355] border border-[#d9ecdf] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform overflow-hidden p-1.5 shadow-2xs">
+            <BrandIcon size={36} className="w-full h-full object-contain" />
           </div>
 
           <div className="my-2">

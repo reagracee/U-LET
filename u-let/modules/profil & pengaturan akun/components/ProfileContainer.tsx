@@ -69,11 +69,22 @@ export const ProfileContainer: React.FC = () => {
       } catch {}
 
       const res = await fetch(`/api/profile?userId=${encodeURIComponent(currentUserId)}`);
+      let avatarFromStorage: string | null = null;
+      try {
+        avatarFromStorage = localStorage.getItem("u_let_avatar");
+      } catch {}
+
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
-          setProfile(json.data);
+          const loadedData = json.data;
+          if (!loadedData.urlFotoProfil && avatarFromStorage) {
+            loadedData.urlFotoProfil = avatarFromStorage;
+          }
+          setProfile(loadedData);
         }
+      } else if (avatarFromStorage) {
+        setProfile((prev) => ({ ...prev, urlFotoProfil: avatarFromStorage }));
       }
     } catch (err) {
       console.warn("Gagal memuat data profil dari server:", err);
@@ -119,6 +130,10 @@ export const ProfileContainer: React.FC = () => {
           parsed.nama = input.namaLengkap;
           parsed.email = input.email;
           parsed.nomor_hp = input.nomorHp;
+          if (input.urlFotoProfil) {
+            localStorage.setItem("u_let_avatar", input.urlFotoProfil);
+            parsed.urlFotoProfil = input.urlFotoProfil;
+          }
           localStorage.setItem("u_let_user", JSON.stringify(parsed));
         } catch {}
 

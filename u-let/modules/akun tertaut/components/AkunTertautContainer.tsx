@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { ShieldAlert, ArrowRight } from "lucide-react";
 import {
   ConnectedAccountItem,
   ProviderItem,
@@ -122,8 +123,12 @@ export const AkunTertautContainer: React.FC = () => {
     );
   }, [accounts]);
 
-  // Buka Modal 1: Pilih Penyedia
+  // Buka Modal 1: Pilih Penyedia (hanya jika akun sudah terverifikasi KTP)
   const handleOpenAddProvider = () => {
+    if (user && !user.statusKyc) {
+      showToast("Akun Anda belum terverifikasi KTP. Silakan lakukan verifikasi identitas untuk menautkan akun.");
+      return;
+    }
     setModalMode("providers");
   };
 
@@ -274,11 +279,28 @@ export const AkunTertautContainer: React.FC = () => {
 
           {/* Pengingat Verifikasi KTP jika belum KYC */}
           {user && !user.statusKyc && (
-            <div className="mb-6">
-              <KycReminderStrip
-                statusKyc={false}
-                onVerifyClick={() => router.push("/verifikasi")}
-              />
+            <div className="mb-6 p-5 sm:p-6 rounded-2xl bg-[#fff9ee] border border-[#f5dfa6] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fadeIn">
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#fae8be] text-[#8f6200] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
+                <div>
+                  <strong className="block text-sm font-bold text-[#6d4d05]">
+                    Akun Anda Belum Terverifikasi KTP
+                  </strong>
+                  <p className="text-xs text-[#8f6f26] leading-relaxed mt-0.5">
+                    Verifikasi identitas resmi Anda diperlukan untuk dapat menautkan akun dompet digital atau rekening bank baru.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.push("/verifikasi-ktp")}
+                className="px-4 py-2.5 rounded-xl bg-[#7ed957] hover:bg-[#6ecb47] text-[#022f3a] text-xs font-extrabold shadow-sm flex items-center gap-2 whitespace-nowrap cursor-pointer transition-all self-stretch sm:self-auto justify-center active:scale-98"
+              >
+                <span>Verifikasi Identitas Sekarang</span>
+                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
             </div>
           )}
 

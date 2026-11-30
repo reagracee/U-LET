@@ -100,6 +100,40 @@ export async function POST(req: Request) {
         });
       }
 
+      case "emergency-login": {
+        const { userId, deviceId } = body;
+        if (!userId) {
+          return NextResponse.json({ success: false, error: "UserId diperlukan." }, { status: 400 });
+        }
+        const result = await LoginService.emergencyLogin({ userId, deviceId });
+        const response = NextResponse.json({ success: true, data: result });
+        response.cookies.set("u_let_session", result.sessionToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 7,
+        });
+        return response;
+      }
+
+      case "reset-pin": {
+        const { userId, newPin, deviceId } = body;
+        if (!userId || !newPin) {
+          return NextResponse.json({ success: false, error: "Data reset PIN tidak lengkap." }, { status: 400 });
+        }
+        const result = await LoginService.resetPinAndLogin({ userId, newPin, deviceId });
+        const response = NextResponse.json({ success: true, data: result });
+        response.cookies.set("u_let_session", result.sessionToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 7,
+        });
+        return response;
+      }
+
       default:
         return NextResponse.json(
           { success: false, error: "Aksi tidak dikenali." },

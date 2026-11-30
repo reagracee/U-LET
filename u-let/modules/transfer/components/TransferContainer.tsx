@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { ShieldAlert, ArrowRight } from "lucide-react";
 import {
   BankProvider,
   EwalletProvider,
@@ -429,100 +430,126 @@ export const TransferContainer: React.FC<TransferContainerProps> = ({
 
         {/* Scrollable Content Body */}
         <div className="panel-scroll flex-1 overflow-y-auto p-5 sm:p-7 max-h-[calc(92vh-130px)]">
-          {/* KYC Reminder Gate jika belum verifikasi KTP */}
-          {!statusKyc && (
-            <div className="mb-4">
-              <KycReminderStrip
-                statusKyc={false}
-                onVerifyClick={() => {
-                  handleClose();
-                  router.push("/verifikasi");
-                }}
-              />
+          {/* KYC Gate: Blokir transfer jika belum verifikasi KTP */}
+          {!statusKyc ? (
+            <div className="py-10 px-4 sm:px-6 text-center max-w-md mx-auto space-y-4 animate-fadeIn">
+              <div className="w-16 h-16 rounded-3xl bg-[#fff2d6] text-[#b37400] border border-[#f5dfa6] grid place-items-center mx-auto shadow-sm">
+                <ShieldAlert className="w-8 h-8" />
+              </div>
+              <div>
+                <h3 className="font-heading font-black text-xl text-[#022f3a]">
+                  Akun Anda Belum Terverifikasi KTP
+                </h3>
+                <p className="text-xs text-[#6e8588] leading-relaxed mt-2">
+                  Verifikasi identitas resmi Anda diperlukan untuk mengakses fitur transfer dana antar rekening dan e-wallet.
+                </p>
+              </div>
+              <div className="pt-3 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleClose();
+                    router.push("/verifikasi-ktp");
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-[#7ed957] hover:bg-[#6ecb47] text-[#022f3a] text-xs font-extrabold shadow-md shadow-[#7ed957]/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                >
+                  <span>Verifikasi Identitas Sekarang</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="w-full py-2.5 px-4 rounded-xl border border-[#dce8de] bg-white text-xs font-bold text-[#6a8083] hover:bg-[#f7faf6] transition-colors"
+                >
+                  Kembali ke Dashboard
+                </button>
+              </div>
             </div>
-          )}
+          ) : (
+            <>
+              {/* Step 1: Destination Selection */}
+              {step === "DESTINATION" && (
+                <Step1Destination onSelectDestination={handleSelectDestination} />
+              )}
 
-          {/* Step 1: Destination Selection */}
-          {step === "DESTINATION" && (
-            <Step1Destination onSelectDestination={handleSelectDestination} />
-          )}
+              {/* Step 2: Transfer Details */}
+              {step === "DETAIL" && (
+                <Step2Detail
+                  destinationType={destinationType}
+                  banks={banks}
+                  ewallets={ewallets}
+                  formData={formData}
+                  setFormData={setFormData}
+                  onBack={() => setStep("DESTINATION")}
+                  onProceedSingleSource={handleProceedSingleSource}
+                  onProceedMultiPayment={handleProceedMultiPayment}
+                  onProceedUlet={handleProceedUlet}
+                  showToast={showToast}
+                />
+              )}
 
-          {/* Step 2: Transfer Details */}
-          {step === "DETAIL" && (
-            <Step2Detail
-              destinationType={destinationType}
-              banks={banks}
-              ewallets={ewallets}
-              formData={formData}
-              setFormData={setFormData}
-              onBack={() => setStep("DESTINATION")}
-              onProceedSingleSource={handleProceedSingleSource}
-              onProceedMultiPayment={handleProceedMultiPayment}
-              onProceedUlet={handleProceedUlet}
-              showToast={showToast}
-            />
-          )}
+              {/* Step 3A: Single Source Selection */}
+              {step === "SINGLE_SOURCE" && (
+                <Step3ASingleSource
+                  sources={sources}
+                  requiredAmount={formData.amount}
+                  selectedSourceId={selectedSourceId}
+                  onSelectSourceId={setSelectedSourceId}
+                  onBack={() => setStep("DETAIL")}
+                  onProceed={() => setStep("REVIEW")}
+                />
+              )}
 
-          {/* Step 3A: Single Source Selection */}
-          {step === "SINGLE_SOURCE" && (
-            <Step3ASingleSource
-              sources={sources}
-              requiredAmount={formData.amount}
-              selectedSourceId={selectedSourceId}
-              onSelectSourceId={setSelectedSourceId}
-              onBack={() => setStep("DETAIL")}
-              onProceed={() => setStep("REVIEW")}
-            />
-          )}
+              {/* Step 3B: Multi-Payment AI Allocation */}
+              {step === "MULTI_PAYMENT" && (
+                <Step3BMultiPayment
+                  requiredAmount={formData.amount}
+                  allocations={allocations}
+                  setAllocations={setAllocations}
+                  onBack={() => setStep("DETAIL")}
+                  onProceed={() => setStep("REVIEW")}
+                  showToast={showToast}
+                />
+              )}
 
-          {/* Step 3B: Multi-Payment AI Allocation */}
-          {step === "MULTI_PAYMENT" && (
-            <Step3BMultiPayment
-              requiredAmount={formData.amount}
-              allocations={allocations}
-              setAllocations={setAllocations}
-              onBack={() => setStep("DETAIL")}
-              onProceed={() => setStep("REVIEW")}
-              showToast={showToast}
-            />
-          )}
+              {/* Step 4: Transfer Review */}
+              {step === "REVIEW" && (
+                <Step4Review
+                  formData={formData}
+                  paymentMethod={paymentMethod}
+                  singleSourceName={singleSourceName}
+                  allocations={allocations}
+                  onBack={() => {
+                    if (destinationType === "ULET") {
+                      setStep("DETAIL");
+                    } else {
+                      setStep(paymentMethod === "SINGLE" ? "SINGLE_SOURCE" : "MULTI_PAYMENT");
+                    }
+                  }}
+                  onProceedToPin={() => setStep("PIN")}
+                />
+              )}
 
-          {/* Step 4: Transfer Review */}
-          {step === "REVIEW" && (
-            <Step4Review
-              formData={formData}
-              paymentMethod={paymentMethod}
-              singleSourceName={singleSourceName}
-              allocations={allocations}
-              onBack={() => {
-                if (destinationType === "ULET") {
-                  setStep("DETAIL");
-                } else {
-                  setStep(paymentMethod === "SINGLE" ? "SINGLE_SOURCE" : "MULTI_PAYMENT");
-                }
-              }}
-              onProceedToPin={() => setStep("PIN")}
-            />
-          )}
+              {/* Step 5: PIN Confirmation */}
+              {step === "PIN" && (
+                <Step5Pin
+                  amount={formData.amount}
+                  onBack={() => setStep("REVIEW")}
+                  onSubmitPin={handleSubmitPin}
+                  showToast={showToast}
+                />
+              )}
 
-          {/* Step 5: PIN Confirmation */}
-          {step === "PIN" && (
-            <Step5Pin
-              amount={formData.amount}
-              onBack={() => setStep("REVIEW")}
-              onSubmitPin={handleSubmitPin}
-              showToast={showToast}
-            />
-          )}
-
-          {/* Step 6: Receipt & Result */}
-          {step === "RESULT" && receipt && (
-            <Step6Result
-              receipt={receipt}
-              onReset={handleResetTransfer}
-              onClose={handleClose}
-              showToast={showToast}
-            />
+              {/* Step 6: Receipt & Result */}
+              {step === "RESULT" && receipt && (
+                <Step6Result
+                  receipt={receipt}
+                  onReset={handleResetTransfer}
+                  onClose={handleClose}
+                  showToast={showToast}
+                />
+              )}
+            </>
           )}
         </div>
       </div>
