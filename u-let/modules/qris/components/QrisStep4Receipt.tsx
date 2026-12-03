@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   CheckCircle2,
   XCircle,
@@ -10,7 +11,7 @@ import {
   Check,
   ShieldAlert,
   ShieldCheck,
-  Building,
+  PieChart,
 } from "lucide-react";
 import { QrisTransactionResult } from "../types";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -70,13 +71,12 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
   };
 
   return (
-    <div className="space-y-5">
-      {/* RECEIPT CARD CONTAINER */}
+    <div className="space-y-4">
+      {/* RECEIPT CARD CONTAINER (Bersih tanpa outer warna agar hasil PNG bersih) */}
       <div
         ref={receiptRef}
         className="mx-auto max-w-md overflow-hidden rounded-3xl border border-[#dce8e0] bg-white p-5 shadow-lg shadow-[#022f3a]/5 sm:p-6"
       >
-        {/* Top Header of Receipt */}
         <div className="flex flex-col items-center justify-center border-b border-dashed border-[#dce8e0] pb-4 text-center">
           <div className="rounded-xl border border-[#e5efe3] bg-white p-2 shadow-2xs">
             <BrandLogo />
@@ -85,7 +85,6 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
             BUKTI PEMBAYARAN QRIS
           </span>
 
-          {/* Status Icon */}
           <div className="mt-3 flex flex-col items-center">
             {isSuccess ? (
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e5f7de] text-[#009339]">
@@ -103,11 +102,10 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
               }`}
             >
               {isSuccess
-                ? "Pembayaran QRIS berhasil"
-                : "Pembayaran QRIS belum berhasil"}
+                ? "Pembayaran berhasil"
+                : "Pembayaran belum berhasil"}
             </h3>
 
-            {/* Badge Security */}
             <div className="mt-1">
               {isSuccess ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#edf8e9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1a7437]">
@@ -122,7 +120,6 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
               )}
             </div>
 
-            {/* Big Amount */}
             <div
               className={`mt-2 font-heading text-2xl font-black ${
                 isSuccess ? "text-[#022f3a]" : "text-[#b5423d]"
@@ -193,10 +190,9 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
             </span>
           </div>
 
-          {/* Rincian Sumber Dana */}
           <div className="border-t border-[#f0f5ee] pt-2.5">
             <span className="text-[11px] font-bold text-[#71858a]">
-              Sumber Dana ({result.allocations.length} E-Wallet):
+              Sumber Dana ({result.allocations.length}):
             </span>
             <div className="mt-1.5 space-y-1 pl-3 text-[11px]">
               {result.allocations.map((a, i) => (
@@ -210,7 +206,6 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
             </div>
           </div>
 
-          {/* Failure explanation if rolled back */}
           {!isSuccess && result.catatanKegagalan && (
             <div className="mt-3 rounded-xl bg-[#fff0ef] p-3 text-[11px] text-[#b5423d]">
               <strong>Keterangan Kegagalan:</strong>
@@ -219,7 +214,7 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
           )}
         </div>
 
-        {/* Bottom Receipt: Thank you & Reference ID */}
+        {/* Bottom Receipt */}
         <div className="border-t border-dashed border-[#dce8e0] pt-4 text-center">
           {isSuccess && (
             <p className="text-[11px] font-semibold text-[#58736a]">
@@ -232,8 +227,28 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
         </div>
       </div>
 
+      {/* Info integrasi Smart Budgeting saat sukses */}
+      {isSuccess && result.budgetUpdated && (
+        <div className="mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[#d6ebd2] bg-[#f1faee] px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-[#1d5e3a]">
+            <PieChart className="h-4 w-4 shrink-0 text-[#009339]" />
+            <span>
+              Tercatat di <strong>Smart Budgeting</strong> (
+              {result.budgetUpdated.kategori}:{" "}
+              {result.budgetUpdated.persentaseBaru}% terpakai)
+            </span>
+          </div>
+          <Link
+            href={`/smart-budgeting?year=${result.budgetUpdated.year}&month=${result.budgetUpdated.month}`}
+            className="shrink-0 font-extrabold text-[#009339] underline-offset-2 hover:underline"
+          >
+            Lihat →
+          </Link>
+        </div>
+      )}
+
       {/* FOOTER ACTIONS */}
-      <div className="flex gap-3 pt-2">
+      <div className="flex gap-3 pt-1">
         {isSuccess ? (
           <>
             <button
@@ -259,7 +274,7 @@ export function QrisStep4Receipt({ result, onRetry }: QrisStep4ReceiptProps) {
               onClick={handleFinish}
               className="flex-1 rounded-xl bg-[#7ed957] py-3 text-xs font-extrabold text-[#063c43] shadow-md shadow-[#7ed957]/30 transition hover:bg-[#8ee267] active:scale-95"
             >
-              Selesai (Kembali ke Dashboard)
+              Selesai
             </button>
           </>
         ) : (

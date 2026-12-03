@@ -10,11 +10,24 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get("userId") || undefined;
 
+    const jakartaNow = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(new Date());
+    const defaultYear = Number(
+      jakartaNow.find((p) => p.type === "year")?.value || 2026
+    );
+    const defaultMonth = Number(
+      jakartaNow.find((p) => p.type === "month")?.value || 12
+    );
+
     const queryRaw = {
       periode: searchParams.get("periode") || "MONTHLY",
-      year: searchParams.get("year") || 2026,
-      month: searchParams.get("month") || 11,
+      year: searchParams.get("year") || defaultYear,
+      month: searchParams.get("month") || defaultMonth,
       weekNumber: searchParams.get("weekNumber") || undefined,
+      autoLatest: searchParams.get("autoLatest") === "1" ? true : undefined,
     };
 
     const parsed = queryBudgetSchema.parse(queryRaw);
@@ -55,7 +68,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId") || undefined;
+    const userId = parsed.data.userId || searchParams.get("userId") || undefined;
 
     const data = await BudgetService.saveBudget(userId, parsed.data);
 

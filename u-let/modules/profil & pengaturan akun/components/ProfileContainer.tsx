@@ -8,6 +8,7 @@ import { ProfileMainView } from "./ProfileMainView";
 import { EditProfileSubpage } from "./EditProfileSubpage";
 import { ManageAccountSubpage } from "./ManageAccountSubpage";
 import { ProfileModals } from "./ProfileModals";
+import { readClientSession, syncClientSession } from "@/lib/client-session";
 import {
   UserProfileData,
   UpdateProfileInput,
@@ -29,19 +30,19 @@ export const ProfileContainer: React.FC = () => {
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Initial Profile Data Fallback
+  // Initial neutral state (terhidrasi dari session & API tanpa membocorkan data mockup/demo)
   const [profile, setProfile] = useState<UserProfileData>({
-    id: "default-profile-id",
-    userId: "demo-user-id",
-    namaLengkap: "Faza Aghniya Nafisah",
+    id: "",
+    userId: "",
+    namaLengkap: "",
     urlFotoProfil: null,
-    nomorHp: "+6281291998087",
-    nomorHpMasked: "+62 812 •••• 8087",
-    email: "fazaaghniya99@gmail.com",
-    emailMasked: "f••••••99@gmail.com",
+    nomorHp: "",
+    nomorHpMasked: "",
+    email: "",
+    emailMasked: "",
     statusVerifikasiEmail: false,
     statusKyc: "UNVERIFIED",
-    kodeReferral: "ULET-DEMO123",
+    kodeReferral: "-",
     preferensiBahasa: "ID",
     versiAplikasi: "1.0.0",
     urlSyaratKetentuan: "/terms",
@@ -59,29 +60,40 @@ export const ProfileContainer: React.FC = () => {
   // Muat data profil dari API saat inisialisasi
   const fetchProfile = async () => {
     try {
-      let currentUserId = "demo-user-id";
-      try {
-        const stored = localStorage.getItem("u_let_user");
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed.id) currentUserId = parsed.id;
-        }
-      } catch {}
+      const session = readClientSession();
+      if (session.nama || session.email || session.nomorHp) {
+        setProfile((prev) => ({
+          ...prev,
+          userId: session.userId || prev.userId,
+          namaLengkap: session.nama || prev.namaLengkap,
+          email: session.email || prev.email,
+          nomorHp: session.nomorHp || prev.nomorHp,
+          statusKyc: session.statusKyc ? "VERIFIED" : "UNVERIFIED",
+          urlFotoProfil: session.urlFotoProfil || prev.urlFotoProfil,
+        }));
+      }
 
+      const currentUserId = session.userId || "demo-user-id";
       const res = await fetch(`/api/profile?userId=${encodeURIComponent(currentUserId)}`);
-      let avatarFromStorage: string | null = null;
-      try {
-        avatarFromStorage = localStorage.getItem("u_let_avatar");
-      } catch {}
+      const avatarFromStorage = session.urlFotoProfil;
 
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
-          const loadedData = json.data;
+          const loadedData: UserProfileData = json.data;
           if (!loadedData.urlFotoProfil && avatarFromStorage) {
             loadedData.urlFotoProfil = avatarFromStorage;
           }
           setProfile(loadedData);
+          syncClientSession({
+            id: loadedData.userId,
+            nama: loadedData.namaLengkap,
+            email: loadedData.email,
+            nomorHp: loadedData.nomorHp,
+            statusKyc: loadedData.statusKyc === "VERIFIED",
+            limitTransaksi: loadedData.limitTransaksi,
+            urlFotoProfil: loadedData.urlFotoProfil,
+          });
         }
       } else if (avatarFromStorage) {
         setProfile((prev) => ({ ...prev, urlFotoProfil: avatarFromStorage }));

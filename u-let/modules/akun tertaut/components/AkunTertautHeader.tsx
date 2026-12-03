@@ -2,29 +2,30 @@
 
 import React from "react";
 import Link from "next/link";
+import { NotificationCenterBell } from "@/components/notifications/NotificationCenterBell";
+import { getInitials, useClientSession } from "@/lib/client-session";
 
 interface AkunTertautHeaderProps {
   user?: {
+    id?: string;
     nama?: string | null;
     email?: string | null;
     statusKyc?: boolean;
+    urlFotoProfil?: string | null;
   } | null;
-  onNotificationClick: () => void;
-  onProfileClick: () => void;
+  onNotificationClick?: () => void;
+  onProfileClick?: () => void;
 }
 
 export const AkunTertautHeader: React.FC<AkunTertautHeaderProps> = ({
   user,
-  onNotificationClick,
-  onProfileClick,
 }) => {
-  const displayName = user?.nama || "User U-LET";
-  const initials = displayName
-    .split(" ")
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const session = useClientSession();
+  const resolvedName = user?.nama || session?.nama || "";
+  const displayName = resolvedName || "Memuat...";
+  const avatarUrl = user?.urlFotoProfil || session?.urlFotoProfil || null;
+  const resolvedUserId = user?.id || session?.userId || undefined;
+  const initials = getInitials(resolvedName);
 
   return (
     <header className="h-[81px] flex items-center justify-between border-b border-[#022f3a]/[0.08] mb-6 px-4 sm:px-8 bg-transparent">
@@ -41,27 +42,25 @@ export const AkunTertautHeader: React.FC<AkunTertautHeaderProps> = ({
         </Link>
       </div>
 
-      {/* Sisi Kanan: Notifikasi dan Profile Chip (WF 7) */}
+      {/* Sisi Kanan: Notifikasi Terpusat dan Profile Chip (WF 7) */}
       <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onNotificationClick}
-          aria-label="Notifikasi"
-          className="w-[37px] h-[37px] border border-[#dce8de] bg-white rounded-xl text-[#42616a] flex items-center justify-center relative hover:bg-[#f6faf4] transition-colors shadow-sm"
-        >
-          <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[#e75d58] border border-white" />
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-          </svg>
-        </button>
+        <NotificationCenterBell userId={resolvedUserId} />
 
         <Link
           href="/profil"
           className="border border-[#dce8dc] bg-white/80 hover:bg-white rounded-2xl py-1.5 px-3 flex items-center gap-2.5 text-[#022f3a] text-left shadow-sm transition-all"
         >
-          <div className="w-[34px] h-[34px] rounded-xl bg-gradient-to-br from-[#8be163] to-[#1d9661] text-[#073b43] font-black text-xs flex items-center justify-center">
-            {initials}
+          <div className="w-[34px] h-[34px] rounded-xl overflow-hidden bg-gradient-to-br from-[#8be163] to-[#1d9661] text-[#073b43] font-black text-xs flex items-center justify-center">
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              initials
+            )}
           </div>
           <div className="hidden sm:block">
             <b className="block font-heading font-bold text-xs leading-none">{displayName}</b>

@@ -7,6 +7,7 @@ export interface UserProfile {
   email?: string | null;
   statusKyc: boolean;
   limitTransaksi: number;
+  urlFotoProfil?: string | null;
 }
 
 export interface DashboardSettings {
@@ -44,11 +45,29 @@ export interface SubscriptionItem {
   category: string;
 }
 
+export interface DashboardSubscriptionItem {
+  id: string;
+  name: string;
+  amount: number;
+  dueDate: string; // YYYY-MM-DD
+}
+
 export interface DashboardData {
   user: UserProfile;
   settings: DashboardSettings;
   ewallets: ConnectedEwalletItem[];
   activities: RecentActivityItem[];
+  subscriptions?: DashboardSubscriptionItem[];
+  subscriptionReminderCount?: number;
 }
 
-export type DashboardModalType = "topup" | "transfer" | "vault" | "qris" | "notifications" | null;
+export type DashboardModalType =
+  | "topup"
+  | "transfer"
+  | "split-bill"
+  | "pulsa"
+  | "paket-data"
+  | "vault"
+  | "qris"
+  | "notifications"
+  | null;

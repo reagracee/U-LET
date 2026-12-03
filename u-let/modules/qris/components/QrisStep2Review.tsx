@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { ArrowLeft, ArrowRight, ShieldCheck, Store, Calendar, Wallet } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ArrowRight, ShieldCheck, Calendar, Wallet } from "lucide-react";
 import {
   QrisMerchantPayload,
   QrisWalletAllocationInput,
@@ -28,26 +28,41 @@ export function QrisStep2Review({
   onBack,
   onProceedToPin,
 }: QrisStep2ReviewProps) {
-  const currentDateFormatted = new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "full",
-    timeStyle: "short",
-    timeZone: "Asia/Jakarta",
-  }).format(new Date());
+  const [currentDateFormatted, setCurrentDateFormatted] = useState<string>("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCurrentDateFormatted(
+        new Intl.DateTimeFormat("id-ID", {
+          dateStyle: "full",
+          timeStyle: "short",
+          timeZone: "Asia/Jakarta",
+        }).format(new Date())
+      );
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const isMultiPayment = allocations.length > 1;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* SECTION 1: HERO AMOUNT CARD */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#073d44] via-[#064e4a] to-[#075b4c] p-6 text-white shadow-xl shadow-[#022f3a]/15">
+      <div
+        className="relative overflow-hidden rounded-[22px] p-5 text-white shadow-xl shadow-[#022f3a]/15 sm:p-6"
+        style={{
+          background:
+            "linear-gradient(155deg, #074148 0%, #085d50 56%, #0b7952 100%)",
+        }}
+      >
         <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-[#7ed957]/15 blur-2xl" />
 
         <div className="relative z-10">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#a8e3b8]">
+            <span className="text-[10px] font-extrabold tracking-widest text-[#a8e3b8] uppercase">
               NOMINAL TRANSAKSI
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#d5f7bd]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#d5f7bd]">
               <ShieldCheck className="h-3 w-3 text-[#7ed957]" />
               SNAP Verifikasi
             </span>
@@ -66,7 +81,7 @@ export function QrisStep2Review({
 
       {/* SECTION 2: DETAIL TRANSAKSI */}
       <div className="rounded-2xl border border-[#dfeae2] bg-white p-4 shadow-xs">
-        <h4 className="border-b border-[#f0f5ee] pb-2 text-xs font-extrabold uppercase tracking-wider text-[#71858a]">
+        <h4 className="border-b border-[#f0f5ee] pb-2 text-xs font-extrabold tracking-wider text-[#71858a] uppercase">
           Rincian Transaksi
         </h4>
 
@@ -98,7 +113,7 @@ export function QrisStep2Review({
           </div>
 
           <div className="flex justify-between">
-            <span className="text-[#71858a]">Kategori</span>
+            <span className="text-[#71858a]">Kategori (Smart Budgeting)</span>
             <span className="rounded-md bg-[#edf8e9] px-2 py-0.5 text-[11px] font-bold text-[#1f793b]">
               {kategoriTransaksi}
             </span>
@@ -114,7 +129,7 @@ export function QrisStep2Review({
 
             {totalDiskon > 0 && (
               <div className="mt-1 flex justify-between text-[#009339]">
-                <span>Promo / Diskon</span>
+                <span>Potongan Promo</span>
                 <span className="font-bold">
                   -Rp{totalDiskon.toLocaleString("id-ID")}
                 </span>
@@ -130,13 +145,13 @@ export function QrisStep2Review({
           </div>
         </div>
 
-        {/* SECTION 3: SUMBER DANA RINCIAN */}
+        {/* SECTION 3: SUMBER DANA */}
         <div className="mt-4 border-t border-[#f0f5ee] pt-3">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#71858a]">
             <Wallet className="h-3.5 w-3.5 text-[#009339]" />
             <span>Sumber Dana:</span>
             <span className="text-[#022f3a]">
-              {isMultiPayment ? "Multi-Payment (Auto-Split)" : "Single Source"}
+              {isMultiPayment ? "Multi-Payment" : "Single Source"}
             </span>
           </div>
 
@@ -160,7 +175,7 @@ export function QrisStep2Review({
       </div>
 
       {/* FOOTER ACTIONS */}
-      <div className="flex gap-3 pt-2">
+      <div className="flex gap-3 pt-1">
         <button
           type="button"
           onClick={onBack}
@@ -174,7 +189,7 @@ export function QrisStep2Review({
           onClick={onProceedToPin}
           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#7ed957] py-3 text-xs font-extrabold text-[#063c43] shadow-md shadow-[#7ed957]/30 transition hover:bg-[#8ee267] active:scale-95"
         >
-          <span>Lanjutkan ke PIN</span>
+          <span>Lanjutkan</span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>

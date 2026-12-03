@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   BankProvider,
   EwalletProvider,
@@ -10,6 +10,7 @@ import {
 } from "../types";
 
 interface Step2DetailProps {
+  userId?: string;
   destinationType: TransferDestinationType;
   banks: BankProvider[];
   ewallets: EwalletProvider[];
@@ -23,6 +24,7 @@ interface Step2DetailProps {
 }
 
 export const Step2Detail: React.FC<Step2DetailProps> = ({
+  userId,
   destinationType,
   banks,
   ewallets,
@@ -37,8 +39,78 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
   const isBank = destinationType === "BANK";
   const isEwallet = destinationType === "EWALLET";
   const isUlet = destinationType === "ULET";
+  const isTargetUlet =
+    isUlet ||
+    (isEwallet &&
+      formData.provider.toUpperCase().replace(/[^A-Z0-9]/g, "") === "ULET");
 
   const [inquiryLoading, setInquiryLoading] = useState(false);
+  const [uletLookupState, setUletLookupState] = useState<{
+    status: "idle" | "checking" | "found" | "error";
+    name?: string;
+    message?: string;
+  }>({ status: "idle" });
+
+  useEffect(() => {
+    if (!isTargetUlet) {
+      setUletLookupState({ status: "idle" });
+      return;
+    }
+
+    const digits = formData.targetNumber.replace(/\D/g, "");
+    if (digits.length < 10 || digits.length > 13) {
+      setUletLookupState({ status: "idle" });
+      return;
+    }
+
+    let cancelled = false;
+    setUletLookupState({ status: "checking" });
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/transfer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "inquire",
+            userId,
+            destinationType,
+            provider: formData.provider || "U-LET",
+            targetNumber: digits,
+          }),
+        });
+        const json = await res.json();
+        if (cancelled) return;
+
+        if (!res.ok || !json.success || !json.data?.recipientName) {
+          setFormData((prev) => ({ ...prev, recipientName: "" }));
+          setUletLookupState({
+            status: "error",
+            message:
+              json.error ||
+              "Nomor telepon belum terdaftar di U-LET.",
+          });
+          return;
+        }
+
+        const verifiedName = String(json.data.recipientName);
+        setFormData((prev) => ({ ...prev, recipientName: verifiedName }));
+        setUletLookupState({ status: "found", name: verifiedName });
+      } catch {
+        if (!cancelled) {
+          setUletLookupState({
+            status: "error",
+            message: "Gagal memeriksa nomor terdaftar U-LET.",
+          });
+        }
+      }
+    }, 320);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isTargetUlet, formData.targetNumber, formData.provider, destinationType, userId, setFormData]);
 
   // Validasi form lokal
   const validateForm = (): boolean => {
@@ -80,6 +152,7 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "inquire",
+          userId,
           destinationType,
           provider: formData.provider,
           targetNumber: formData.targetNumber,
@@ -146,7 +219,13 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
             </label>
             <select
               value={formData.provider}
-              onChange={(e) => setFormData({ ...formData, provider: e.target.value })}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  provider: e.target.value,
+                  recipientName: "",
+                })
+              }
               className="control w-full h-11 px-3.5 rounded-xl border border-[#d8e5dd] bg-white text-xs font-medium text-[#163e43] focus:outline-none focus:border-[#7ed957] focus:ring-2 focus:ring-[#7ed957]/20"
             >
               <option value="">{isBank ? "Pilih bank tujuan" : "Pilih e-wallet tujuan"}</option>
@@ -190,6 +269,7 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
               setFormData({
                 ...formData,
                 targetNumber: e.target.value.replace(/\D/g, ""),
+                recipientName: isTargetUlet ? "" : formData.recipientName,
               })
             }
             className="control w-full h-11 px-3.5 rounded-xl border border-[#d8e5dd] bg-white text-xs font-medium text-[#163e43] focus:outline-none focus:border-[#7ed957] focus:ring-2 focus:ring-[#7ed957]/20"
@@ -197,8 +277,38 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
           <small className="block text-[10px] text-[#829592] mt-1">
             {isBank
               ? "Masukkan 10–20 digit nomor rekening bank."
-              : "Masukkan 10–13 digit nomor telepon terdaftar."}
+              : isTargetUlet
+              ? "Hanya dapat mengirim ke nomor telepon yang sudah terdaftar di U-LET (10–13 digit)."
+              : "Masukkan 10–13 digit nomor telepon tujuan."}
           </small>
+
+          {isTargetUlet && uletLookupState.status === "checking" && (
+            <div className="mt-2 px-3 py-2 rounded-xl bg-[#f3f8f1] border border-[#dce9df] text-[11px] font-semibold text-[#476b5b]">
+              Memeriksa akun U-LET terdaftar...
+            </div>
+          )}
+
+          {isTargetUlet && uletLookupState.status === "found" && uletLookupState.name && (
+            <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-[#eefaf0] border border-[#b9e6c1] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wide text-[#009339]">
+                  Akun U-LET Terdaftar
+                </span>
+                <b className="block text-xs font-extrabold text-[#022f3a] truncate">
+                  {uletLookupState.name}
+                </b>
+              </div>
+              <span className="shrink-0 rounded-full bg-[#7ed957]/25 px-2.5 py-0.5 text-[10px] font-extrabold text-[#165b33]">
+                Terverifikasi
+              </span>
+            </div>
+          )}
+
+          {isTargetUlet && uletLookupState.status === "error" && (
+            <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-[#fff3f2] border border-[#f5c7c4] text-[11px] font-bold text-[#c63b34]">
+              {uletLookupState.message}
+            </div>
+          )}
         </div>
 
         {/* Nominal Transfer */}

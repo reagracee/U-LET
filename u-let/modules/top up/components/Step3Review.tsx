@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { FundingBreakdownItem, FundingMode } from "../types";
 
 interface Step3ReviewProps {
@@ -26,11 +26,20 @@ export const Step3Review: React.FC<Step3ReviewProps> = ({
     maximumFractionDigits: 0,
   }).format(amount);
 
-  const formattedDate = new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "long",
-    timeStyle: "short",
-    timeZone: "Asia/Jakarta",
-  }).format(new Date()) + " WIB";
+  const [formattedDate, setFormattedDate] = useState<string>("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setFormattedDate(
+        new Intl.DateTimeFormat("id-ID", {
+          dateStyle: "long",
+          timeStyle: "short",
+          timeZone: "Asia/Jakarta",
+        }).format(new Date()) + " WIB"
+      );
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div className="space-y-4 animate-fadeIn">

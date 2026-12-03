@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand";
+import { readClientSession } from "@/lib/client-session";
 import {
   LayoutDashboard,
   WalletCards,
@@ -12,13 +13,28 @@ import {
   Newspaper,
   HelpCircle,
   Settings,
-  HeadphonesIcon,
-  QrCode,
 } from "lucide-react";
 
 export function BudgetSidebar() {
+  const [subCount, setSubCount] = useState(0);
+
+  useEffect(() => {
+    const session = readClientSession();
+    const query = session.userId
+      ? `?userId=${encodeURIComponent(session.userId)}`
+      : "";
+    fetch(`/api/notifications${query}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && json.data) {
+          setSubCount(json.data.subscriptionReminderCount || 0);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   return (
-    <aside className="fixed top-0 bottom-0 left-0 hidden w-[238px] flex-col bg-gradient-to-b from-[#073d44] via-[#06484b] to-[#07363e] p-5 pb-4 text-[#d7e9df] shadow-xl md:flex z-20">
+    <aside className="fixed top-0 bottom-0 left-0 z-20 hidden w-[238px] flex-col bg-gradient-to-b from-[#073d44] via-[#06484b] to-[#07363e] p-5 pb-4 text-[#d7e9df] shadow-xl md:flex">
       {/* Background radial dots texture */}
       <div
         className="pointer-events-none absolute inset-0 opacity-10"
@@ -34,9 +50,13 @@ export function BudgetSidebar() {
         <Link
           href="/"
           title="Kembali ke Beranda U-LET"
-          className="flex items-center justify-center rounded-xl bg-white px-3 py-2 shadow-xs transition hover:opacity-95"
+          className="flex items-center justify-center rounded-xl bg-white px-3 py-2 shadow-[0_6px_18px_rgba(0,0,0,0.08)] transition hover:opacity-95"
         >
-          <BrandLogo variant="default" priority className="h-auto max-h-[38px] w-full object-contain" />
+          <BrandLogo
+            variant="default"
+            priority
+            className="h-auto max-h-[38px] w-full object-contain"
+          />
         </Link>
       </div>
 
@@ -64,74 +84,72 @@ export function BudgetSidebar() {
           <span>Smart Budgeting</span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            alert("Fitur Riwayat Transaksi lengkap sedang disiapkan.");
-          }}
+        <Link
+          href="/dashboard?view=transactions"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#c2d8d2] transition hover:bg-white/10 hover:text-white"
         >
           <History className="h-4 w-4" />
           <span>Riwayat Transaksi</span>
-        </button>
+        </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            alert("Fitur Subscription Reminder sedang disiapkan.");
-          }}
+        <Link
+          href="/subscription-reminder"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#c2d8d2] transition hover:bg-white/10 hover:text-white"
         >
-          <CalendarClock className="h-4 w-4" />
-          <span>Subscription Reminder</span>
-        </button>
+          <CalendarClock className="h-4 w-4 shrink-0" />
+          <span className="truncate">Subscription Reminder</span>
+          {subCount > 0 && (
+            <span className="ml-auto rounded-full bg-[#7ed957] px-1.5 py-0.5 text-[9px] font-extrabold text-[#022f3a]">
+              {subCount}
+            </span>
+          )}
+        </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            alert("Fitur News & Insight sedang disiapkan.");
-          }}
+        <Link
+          href="/dashboard?view=news"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#c2d8d2] transition hover:bg-white/10 hover:text-white"
         >
           <Newspaper className="h-4 w-4" />
-          <span>News & Insight</span>
-        </button>
+          <span>News &amp; Insight</span>
+        </Link>
 
         <Link
           href="/faq"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#c2d8d2] transition hover:bg-white/10 hover:text-white"
         >
           <HelpCircle className="h-4 w-4" />
-          <span>FAQ U-LET</span>
+          <span>FAQ</span>
         </Link>
       </nav>
 
       {/* Bottom Part */}
       <div className="relative z-10 mt-auto pt-4">
-        {/* Help Card */}
-        <div className="mb-4 rounded-xl border border-white/10 bg-white/5 p-3 text-xs">
-          <div className="flex items-center gap-2 font-bold text-white">
-            <HeadphonesIcon className="h-4 w-4 text-[#7ed957]" />
-            <span>Pusat Bantuan</span>
-          </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-[#a8c6bf]">
-            Butuh konsultasi keuangan dan panduan U-LET?
+        <div className="mb-3 rounded-2xl border border-white/10 bg-white/5 p-3.5 text-left">
+          <strong className="mb-1 block text-xs text-white">
+            Butuh bantuan?
+          </strong>
+          <p className="mb-2.5 text-[10px] leading-relaxed text-[#a9c7bf]">
+            Temukan jawaban dan panduan penggunaan U-LET.
           </p>
+          <Link
+            href="/faq"
+            className="block w-full rounded-lg bg-[#7ed957]/15 px-2.5 py-1.5 text-center text-[10px] font-bold text-[#cbf6b2] transition hover:bg-[#7ed957]/25"
+          >
+            Buka pusat bantuan ↗
+          </Link>
         </div>
 
-        <div className="mb-2 px-3 text-[9px] font-extrabold uppercase tracking-[0.15em] text-[#7eb8ab]">
+        <div className="mb-1.5 px-3 text-[9px] font-extrabold uppercase tracking-[0.15em] text-[#7eb8ab]">
           PREFERENSI
         </div>
 
-        <div className="flex flex-col gap-1">
-          <Link
-            href="/profil"
-            className="flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-[#c2d8d2] transition hover:bg-white/10 hover:text-white"
-          >
-            <Settings className="h-4 w-4" />
-            <span>Pengaturan Akun</span>
-          </Link>
-        </div>
+        <Link
+          href="/profil"
+          className="flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-[#c2d8d2] transition hover:bg-white/10 hover:text-white"
+        >
+          <Settings className="h-4 w-4" />
+          <span>Pengaturan &amp; Profil</span>
+        </Link>
       </div>
     </aside>
   );

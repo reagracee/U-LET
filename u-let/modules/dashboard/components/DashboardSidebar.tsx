@@ -1,20 +1,44 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand";
+import { readClientSession } from "@/lib/client-session";
 
 interface DashboardSidebarProps {
   activeView: string;
   setActiveView: (view: string) => void;
   onOpenVault: () => void;
+  subscriptionCount?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   activeView,
   setActiveView,
   onOpenVault,
+  subscriptionCount,
 }) => {
+  const [fetchedCount, setFetchedCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (subscriptionCount !== undefined) return;
+    const session = readClientSession();
+    const query = session.userId
+      ? `?userId=${encodeURIComponent(session.userId)}`
+      : "";
+    fetch(`/api/notifications${query}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && json.data) {
+          setFetchedCount(json.data.subscriptionReminderCount || 0);
+        }
+      })
+      .catch(() => {});
+  }, [subscriptionCount]);
+
+  const effectiveSubCount =
+    subscriptionCount !== undefined ? subscriptionCount : fetchedCount ?? 0;
+
   return (
     <aside className="fixed top-0 bottom-0 left-0 w-[238px] p-5 pb-4 bg-gradient-to-b from-[#073d44] via-[#06484b] to-[#07363e] text-[#d7e9df] flex-col z-20 shadow-xl hidden md:flex">
       {/* Background radial dots texture */}
@@ -112,17 +136,25 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
         <button
           type="button"
-          onClick={() => setActiveView("subscriptions")}
-          className="w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold text-[#c2d8d2] hover:bg-white/10 hover:text-white transition-all"
+          onClick={() => {
+            window.location.href = "/subscription-reminder";
+          }}
+          className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
+            activeView === "subscriptions"
+              ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
+              : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
+          }`}
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect height="17" rx="2" width="18" x="3" y="4" />
             <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
           <span>Subscription Reminder</span>
-          <span className="ml-auto bg-[#7ed957] text-[#022f3a] px-1.5 py-0.5 rounded-full text-[9px] font-extrabold">
-            3
-          </span>
+          {effectiveSubCount > 0 && (
+            <span className="ml-auto bg-[#7ed957] text-[#022f3a] px-1.5 py-0.5 rounded-full text-[9px] font-extrabold">
+              {effectiveSubCount}
+            </span>
+          )}
         </button>
 
         <button

@@ -3,6 +3,10 @@ import { seedFaqData } from "./seed-faq";
 import { seedPromosData } from "./seed-promos";
 import { seedQrisPromosData } from "./seed-qris-promos";
 import { seedBudgetData } from "./seed-budget";
+import { seedSubscriptionsData } from "./seed-subscriptions";
+import { seedSplitBillsData } from "./seed-split-bill";
+import { seedPulsaData } from "./seed-pulsa";
+import { seedDataPackageData } from "./seed-paket-data";
 import bcrypt from "bcryptjs";
 
 async function seedDemoUser() {
@@ -75,6 +79,10 @@ async function main() {
   await seedPromosData();
   await seedQrisPromosData();
   await seedBudgetData();
+  await seedSubscriptionsData();
+  await seedSplitBillsData();
+  await seedPulsaData();
+  await seedDataPackageData();
 
   console.log("\n=== SEEDING SELESAI ===");
 }

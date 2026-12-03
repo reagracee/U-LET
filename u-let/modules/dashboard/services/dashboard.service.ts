@@ -2,6 +2,11 @@ import bcrypt from "bcryptjs";
 import prisma from "@/db/client";
 import { DashboardData } from "../types";
 import { isDemoAccount, toLocalPhoneDigits } from "@/lib/user-helpers";
+import { SubscriptionService } from "@/modules/subscription reminder/services/subscription.service";
+import {
+  computeActiveNotifications,
+  getTodayMidnight,
+} from "@/modules/subscription reminder/utils/subscription-helpers";
 
 export class DashboardService {
   /**
@@ -215,6 +220,28 @@ export class DashboardService {
       });
     }
 
+    if (isDemo) {
+      await SubscriptionService.seedDemoSubscriptionsIfFirstTime(user.id);
+    }
+
+    const [profileRecord, subData] = await Promise.all([
+      prisma.userProfile.findUnique({
+        where: { userId: user.id },
+        select: { url_foto_profil: true },
+      }),
+      SubscriptionService.getDashboardPayload(user.id),
+    ]);
+
+    const activeSubs = await prisma.userSubscription.findMany({
+      where: { userId: user.id, status_langganan: "ACTIVE" },
+      orderBy: [{ tanggal_jatuh_tempo: "asc" }, { nama_layanan: "asc" }],
+    });
+
+    const subscriptionReminderCount = computeActiveNotifications(
+      subData.subscriptions || [],
+      getTodayMidnight()
+    ).length;
+
     return {
       user: {
         id: user.id,
@@ -223,6 +250,7 @@ export class DashboardService {
         email: user.email,
         statusKyc: user.status_kyc,
         limitTransaksi: user.limit_transaksi,
+        urlFotoProfil: profileRecord?.url_foto_profil || null,
       },
       settings: {
         id: settings.id,
@@ -240,6 +268,19 @@ export class DashboardService {
         arahArusDana: a.arah_arus_dana as "IN" | "OUT",
         waktuTransaksi: a.waktu_transaksi.toISOString(),
       })),
+      subscriptions: activeSubs.map((s) => {
+        const d = s.tanggal_jatuh_tempo;
+        return {
+          id: s.id,
+          name: s.nama_layanan,
+          amount: Math.round(s.nominal_pembayaran),
+          dueDate: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(
+            2,
+            "0"
+          )}-${String(d.getUTCDate()).padStart(2, "0")}`,
+        };
+      }),
+      subscriptionReminderCount,
     };
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { TransferFormData, MultiAllocationItem } from "../types";
 
 interface Step4ReviewProps {
@@ -35,10 +35,20 @@ export const Step4Review: React.FC<Step4ReviewProps> = ({
       ? "Transfer E-Wallet"
       : "Antar U-LET";
 
-  const nowFormatted = new Date().toLocaleString("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const [nowFormatted, setNowFormatted] = useState<string>("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setNowFormatted(
+        new Date().toLocaleString("id-ID", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "Asia/Jakarta",
+        })
+      );
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div className="space-y-4 animate-fadeIn">

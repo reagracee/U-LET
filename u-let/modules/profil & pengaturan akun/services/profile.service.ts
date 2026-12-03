@@ -47,6 +47,14 @@ export class ProfileService {
 
     if (!user) {
       user = await prisma.user.findFirst({
+        where: {
+          OR: [{ email: "demo@ulet.id" }, { nomor_hp: "+6281291998087" }],
+        },
+      });
+    }
+
+    if (!user) {
+      user = await prisma.user.findFirst({
         orderBy: { waktu_daftar: "desc" },
       });
     }
@@ -55,13 +63,13 @@ export class ProfileService {
       const hashedPin = await bcrypt.hash("123456", 10);
       user = await prisma.user.create({
         data: {
-          nama: "Faza Aghniya Nafisah",
+          nama: "Demo User",
           nomor_hp: "+6281291998087",
-          email: "fazaaghniya99@gmail.com",
+          email: "demo@ulet.id",
           pin_hash: hashedPin,
           status_verifikasi: true,
-          status_kyc: false,
-          limit_transaksi: 2000000,
+          status_kyc: true,
+          limit_transaksi: 20000000,
         },
       });
     }
@@ -85,9 +93,9 @@ export class ProfileService {
       profile = await prisma.userProfile.create({
         data: {
           userId: user.id,
-          nama_lengkap: user.nama || "Faza Aghniya Nafisah",
-          nomor_hp: user.nomor_hp || "+6281291998087",
-          email: user.email || "fazaaghniya99@gmail.com",
+          nama_lengkap: user.nama || "Pengguna U-LET",
+          nomor_hp: user.nomor_hp || "",
+          email: user.email || "",
           status_verifikasi_email: false,
           status_kyc: user.status_kyc ? "VERIFIED" : "UNVERIFIED",
           kode_referral: refCode,

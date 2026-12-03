@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import { TransferReceiptData } from "../types";
 import { BrandLogo } from "@/components/brand";
 import { downloadReceiptAsPng } from "@/lib/receipt-download";
+import { formatWibDateTime } from "@/lib/date-time";
 
 interface Step6ResultProps {
   receipt: TransferReceiptData;
@@ -38,6 +39,7 @@ export const Step6Result: React.FC<Step6ResultProps> = ({
   const handleDownload = async () => {
     showToast("Mengunduh bukti resmi transfer U-LET (.png)...");
     try {
+      const formattedWibTime = formatWibDateTime(receipt.timestamp);
       const refCode = receipt.referenceNumber || receipt.transactionId || `TRF-${Date.now()}`;
       await downloadReceiptAsPng(
         receiptCardRef.current,
@@ -45,10 +47,7 @@ export const Step6Result: React.FC<Step6ResultProps> = ({
         {
           title: "Bukti Transfer Digital",
           amount: formattedAmount,
-          date:
-            new Date(receipt.timestamp).toLocaleString("id-ID", {
-              timeZone: "Asia/Jakarta",
-            }) + " WIB",
+          date: formattedWibTime,
           refNumber: refCode,
           status: isSuccess ? "BERHASIL" : "GAGAL",
           details: [
@@ -119,7 +118,7 @@ export const Step6Result: React.FC<Step6ResultProps> = ({
           >
             {formattedAmount}
           </div>
-          <span className="text-xs text-[#82938f] mt-1 block">{receipt.timestamp}</span>
+          <span className="text-xs text-[#82938f] mt-1 block">{formatWibDateTime(receipt.timestamp)}</span>
         </div>
 
         {/* Kegagalan Rollback Notice jika gagal */}

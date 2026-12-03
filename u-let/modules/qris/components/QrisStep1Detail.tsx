@@ -2,32 +2,32 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
+  ChevronDown,
   Sparkles,
-  Store,
-  Layers,
-  SlidersHorizontal,
-  Split,
+  Check,
   AlertCircle,
-  CheckCircle,
-  HelpCircle,
-  ArrowRight,
-  Info,
+  PieChart,
+  Tag,
 } from "lucide-react";
 import {
+  QRIS_CATEGORIES,
+  QrisBudgetSnapshot,
   QrisFundingSource,
   QrisMerchantPayload,
   QrisPromoItem,
-  QRIS_CATEGORIES,
   QrisWalletAllocationInput,
 } from "../types";
 import { ProviderLogo } from "@/components/brand/ProviderLogo";
-import { QrisService } from "../services/qris.service";
+import {
+  computePromoDiscount,
+  computeSmartRecommendation,
+} from "../utils/smart-recommendation";
 
 interface QrisStep1DetailProps {
   merchant: QrisMerchantPayload;
   fundingSources: QrisFundingSource[];
   activePromos: QrisPromoItem[];
-  onOpenPromoHub: () => void;
+  budgetSnapshot?: QrisBudgetSnapshot | null;
   onProceed: (data: {
     modeAlokasi: "SMART_AUTO_SPLIT" | "CUSTOM_MANUAL";
     allocations: QrisWalletAllocationInput[];
@@ -42,569 +42,747 @@ export function QrisStep1Detail({
   merchant,
   fundingSources,
   activePromos,
-  onOpenPromoHub,
+  budgetSnapshot,
   onProceed,
 }: QrisStep1DetailProps) {
   const [mode, setMode] = useState<"SMART_AUTO_SPLIT" | "CUSTOM_MANUAL">(
     "SMART_AUTO_SPLIT"
   );
-  const [selectedSourceIds, setSelectedSourceIds] = useState<string[]>([]);
+  const [isPromoPopoverOpen, setIsPromoPopoverOpen] = useState(false);
+
+  // Manual mode state: mulai kosong sesuai MU 8_QRIS.html (selected = [])
+  const [manualSelectedIds, setManualSelectedIds] = useState<string[]>([]);
   const [manualAllocations, setManualAllocations] = useState<
     Record<string, number>
   >({});
-  const [kategoriTransaksi, setKategoriTransaksi] = useState<string>("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const sourcesRef = useRef<HTMLDivElement>(null);
-  const categoryRef = useRef<HTMLDivElement>(null);
+  // Kategori transaksi wajib dipilih (kosong di awal sesuai MU 8_QRIS.html)
+  const [kategori, setKategori] = useState<string>("");
 
-  // Compute Smart Recommendation
-  const smartRecommendation = useMemo(() => {
-    return QrisService.calculateSmartSplit(merchant.billAmount, fundingSources);
-  }, [merchant.billAmount, fundingSources]);
+  // Validasi & Toast inline
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Initial setup for Smart Mode
+  const promoWrapRef = useRef<HTMLDivElement>(null);
+  const categoryCardRef = useRef<HTMLDivElement>(null);
+  const sourceListRef = useRef<HTMLDivElement>(null);
+
+  const billAmount = merchant.billAmount;
+
+  // Hitung Smart Recommendation berdasarkan saldo & promo aktif terbaru
+  const smartPlan = useMemo(() => {
+    return computeSmartRecommendation(billAmount, fundingSources, activePromos);
+  }, [billAmount, fundingSources, activePromos]);
+
+  // Reset saat merchant berganti
   useEffect(() => {
-    if (mode === "SMART_AUTO_SPLIT") {
-      const recId = smartRecommendation.recommendedSourceId;
-      setSelectedSourceIds([recId]);
-      setManualAllocations(smartRecommendation.allocations);
-    } else {
-      // In manual mode default to picking the top source or reset
-      if (selectedSourceIds.length === 0 && fundingSources.length > 0) {
-        setSelectedSourceIds([fundingSources[0].id]);
-        setManualAllocations({
-          [fundingSources[0].id]: merchant.billAmount,
-        });
-      }
-    }
-  }, [mode, smartRecommendation]);
+    setMode("SMART_AUTO_SPLIT");
+    setIsPromoPopoverOpen(false);
+    setManualSelectedIds([]);
+    setManualAllocations({});
+    setKategori("");
+    setErrorMsg(null);
+  }, [merchant]);
 
-  // Determine promo discount
-  const { appliedPromo, diskonPromo, totalBayarAkhir } = useMemo(() => {
-    if (mode === "SMART_AUTO_SPLIT") {
-      const promo = smartRecommendation.promoApplied;
-      const diskon = promo ? promo.nominalPotongan : 0;
-      return {
-        appliedPromo: promo,
-        diskonPromo: diskon,
-        totalBayarAkhir: Math.max(0, merchant.billAmount - diskon),
-      };
-    } else {
-      // In Manual mode: promo only applies if EXACTLY ONE source is selected and it has an applicable promo
-      if (selectedSourceIds.length === 1) {
-        const source = fundingSources.find(
-          (s) => s.id === selectedSourceIds[0]
-        );
-        if (
-          source?.promoApplicable &&
-          merchant.billAmount >= source.promoApplicable.minimumTransaksi
-        ) {
-          const diskon = source.promoApplicable.nominalPotongan;
-          return {
-            appliedPromo: {
-              id: source.promoApplicable.id,
-              providerName: source.providerName,
-              nominalPotongan: diskon,
-            },
-            diskonPromo: diskon,
-            totalBayarAkhir: Math.max(0, merchant.billAmount - diskon),
-          };
-        }
+  // Tutup popover promo saat klik di luar
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        promoWrapRef.current &&
+        !promoWrapRef.current.contains(e.target as Node)
+      ) {
+        setIsPromoPopoverOpen(false);
       }
-      return {
-        appliedPromo: null,
-        diskonPromo: 0,
-        totalBayarAkhir: merchant.billAmount,
-      };
+    };
+    if (isPromoPopoverOpen) {
+      document.addEventListener("mousedown", handleOutside);
     }
-  }, [mode, smartRecommendation, selectedSourceIds, fundingSources, merchant.billAmount]);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [isPromoPopoverOpen]);
 
-  // Calculate total allocated and remaining
+  // Nilai aktif sesuai mode: Smart Recommendation vs Manual
+  const activeDiscount =
+    mode === "SMART_AUTO_SPLIT" ? smartPlan.totalDiskon : 0;
+  const totalPayable =
+    mode === "SMART_AUTO_SPLIT" ? smartPlan.totalPayable : billAmount;
+
+  const activeAllocationsMap: Record<string, number> =
+    mode === "SMART_AUTO_SPLIT" ? smartPlan.allocations : manualAllocations;
+
+  const activeSelectedIds: string[] =
+    mode === "SMART_AUTO_SPLIT"
+      ? smartPlan.recommendedSourceIds
+      : manualSelectedIds;
+
   const totalAllocated = useMemo(() => {
-    return selectedSourceIds.reduce((sum, id) => {
-      return sum + (manualAllocations[id] || 0);
-    }, 0);
-  }, [selectedSourceIds, manualAllocations]);
+    return activeSelectedIds.reduce(
+      (sum, id) => sum + (activeAllocationsMap[id] || 0),
+      0
+    );
+  }, [activeSelectedIds, activeAllocationsMap]);
 
-  const sisaAlokasi = totalBayarAkhir - totalAllocated;
+  const remainingToAllocate = totalPayable - totalAllocated;
 
-  // Manual Checkbox Toggle
-  const handleToggleSource = (sourceId: string) => {
-    if (mode === "SMART_AUTO_SPLIT") return;
-
-    setErrorMessage(null);
-    let nextSelected: string[];
-    if (selectedSourceIds.includes(sourceId)) {
-      nextSelected = selectedSourceIds.filter((id) => id !== sourceId);
-    } else {
-      nextSelected = [...selectedSourceIds, sourceId];
-    }
-    setSelectedSourceIds(nextSelected);
-
-    // If exactly 1 source is chosen, auto-fill it with totalBayarAkhir
-    if (nextSelected.length === 1) {
-      setManualAllocations({
-        [nextSelected[0]]: totalBayarAkhir,
-      });
+  const handleModeSwitch = (
+    nextMode: "SMART_AUTO_SPLIT" | "CUSTOM_MANUAL"
+  ) => {
+    setMode(nextMode);
+    setErrorMsg(null);
+    if (nextMode === "CUSTOM_MANUAL") {
+      // Sesuai MU 8_QRIS.html: saat beralih ke Manual, pilihan dan nominal mulai bersih
+      setManualSelectedIds([]);
+      setManualAllocations({});
     }
   };
 
-  // Manual Input Change
-  const handleAllocationChange = (sourceId: string, valStr: string) => {
-    setErrorMessage(null);
-    const cleaned = valStr.replace(/\D/g, "");
-    const val = cleaned === "" ? 0 : parseInt(cleaned, 10);
+  const handleToggleManualSource = (sourceId: string) => {
+    if (mode !== "CUSTOM_MANUAL") return;
+    setErrorMsg(null);
+
+    if (manualSelectedIds.includes(sourceId)) {
+      setManualSelectedIds((prev) => prev.filter((id) => id !== sourceId));
+      setManualAllocations((prev) => {
+        const copy = { ...prev };
+        delete copy[sourceId];
+        return copy;
+      });
+    } else {
+      setManualSelectedIds((prev) => [...prev, sourceId]);
+      setManualAllocations((prev) => ({
+        ...prev,
+        [sourceId]: prev[sourceId] || 0,
+      }));
+    }
+  };
+
+  const handleManualInputChange = (sourceId: string, rawValue: string) => {
+    if (mode !== "CUSTOM_MANUAL") return;
+    setErrorMsg(null);
+    const cleaned = rawValue.replace(/\D/g, "");
+    const num = cleaned === "" ? 0 : parseInt(cleaned, 10);
+
+    if (!manualSelectedIds.includes(sourceId)) {
+      setManualSelectedIds((prev) => [...prev, sourceId]);
+    }
     setManualAllocations((prev) => ({
       ...prev,
-      [sourceId]: val,
+      [sourceId]: num,
     }));
   };
 
-  // Bagi Rata Handler
+  // Bagi Rata sesuai MU 8_QRIS.html: membagi nominal rata ke sumber dana terpilih
   const handleBagiRata = () => {
-    setErrorMessage(null);
-    if (selectedSourceIds.length === 0) {
-      setErrorMessage("Pilih minimal satu sumber dana untuk dibagi rata.");
-      return;
+    if (mode !== "CUSTOM_MANUAL") return;
+    setErrorMsg(null);
+
+    let targets = [...manualSelectedIds];
+    if (targets.length === 0) {
+      const affordableIds = fundingSources
+        .filter((s) => s.balance > 0)
+        .map((s) => s.id);
+      targets =
+        affordableIds.length > 0
+          ? affordableIds
+          : fundingSources.map((s) => s.id);
+      setManualSelectedIds(targets);
     }
 
-    const n = selectedSourceIds.length;
-    const baseShare = Math.floor(totalBayarAkhir / n);
-    const remainder = totalBayarAkhir % n;
+    const n = targets.length;
+    if (n === 0) return;
 
-    // Check balances
-    const newAlloc: Record<string, number> = {};
-    for (let i = 0; i < n; i++) {
-      const id = selectedSourceIds[i];
-      const source = fundingSources.find((s) => s.id === id);
-      const allocated = baseShare + (i === 0 ? remainder : 0);
+    const base = Math.floor(totalPayable / n);
+    let remainder = totalPayable - base * n;
+    const nextMap: Record<string, number> = {};
 
-      if (source && allocated > source.balance) {
-        setErrorMessage(
-          `Saldo ${source.providerName} tidak mencukupi untuk pembagian rata (Butuh Rp${allocated.toLocaleString("id-ID")}, Saldo Rp${source.balance.toLocaleString("id-ID")}).`
-        );
-        return;
-      }
-      newAlloc[id] = allocated;
-    }
+    targets.forEach((id) => {
+      const extra = remainder > 0 ? 1 : 0;
+      nextMap[id] = base + extra;
+      if (remainder > 0) remainder--;
+    });
 
-    setManualAllocations(newAlloc);
+    setManualAllocations(nextMap);
   };
 
-  // Submit Handler
-  const handleBayarClick = () => {
-    setErrorMessage(null);
+  const handlePayClick = () => {
+    setErrorMsg(null);
 
-    if (selectedSourceIds.length === 0) {
-      setErrorMessage("Pilih setidaknya satu sumber dana pembayaran.");
-      sourcesRef.current?.scrollIntoView({ behavior: "smooth" });
-      return;
-    }
-
-    // Check if any allocated amount > balance
-    for (const id of selectedSourceIds) {
-      const alloc = manualAllocations[id] || 0;
-      const source = fundingSources.find((s) => s.id === id);
-      if (source && alloc > source.balance) {
-        setErrorMessage(
-          `Alokasi pada ${source.providerName} melebihi saldo tersedia.`
+    if (mode === "SMART_AUTO_SPLIT") {
+      if (!smartPlan.isAffordable || activeSelectedIds.length === 0) {
+        setErrorMsg(
+          "Total saldo sumber dana belum mencukupi untuk pembayaran ini."
         );
-        sourcesRef.current?.scrollIntoView({ behavior: "smooth" });
+        sourceListRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        return;
+      }
+    } else {
+      if (manualSelectedIds.length === 0) {
+        setErrorMsg("Pilih minimal satu sumber dana terlebih dahulu.");
+        sourceListRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        return;
+      }
+
+      for (const id of manualSelectedIds) {
+        const val = manualAllocations[id] || 0;
+        const src = fundingSources.find((s) => s.id === id);
+        if (totalPayable >= 10000 && val < 10000) {
+          setErrorMsg(
+            `Nominal alokasi untuk ${
+              src?.providerName || "sumber dana"
+            } minimal Rp10.000.`
+          );
+          sourceListRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+          return;
+        }
+        if (src && val > src.balance) {
+          setErrorMsg(
+            `Saldo ${src.providerName} tidak mencukupi (tersedia Rp${src.balance.toLocaleString(
+              "id-ID"
+            )}).`
+          );
+          sourceListRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+          return;
+        }
+      }
+
+      if (Math.abs(remainingToAllocate) >= 1) {
+        setErrorMsg(
+          remainingToAllocate > 0
+            ? `Sisa alokasi masih kurang Rp${remainingToAllocate.toLocaleString(
+                "id-ID"
+              )}.`
+            : `Total alokasi melebihi pembayaran sebesar Rp${Math.abs(
+                remainingToAllocate
+              ).toLocaleString("id-ID")}.`
+        );
+        sourceListRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
         return;
       }
     }
 
-    // Check allocation balance
-    if (Math.abs(sisaAlokasi) > 0) {
-      if (sisaAlokasi > 0) {
-        setErrorMessage(
-          `Alokasi saldo kurang Rp${sisaAlokasi.toLocaleString("id-ID")}. Total alokasi harus pas Rp${totalBayarAkhir.toLocaleString("id-ID")}.`
-        );
-      } else {
-        setErrorMessage(
-          `Alokasi saldo berlebih Rp${Math.abs(sisaAlokasi).toLocaleString("id-ID")}. Total alokasi harus pas Rp${totalBayarAkhir.toLocaleString("id-ID")}.`
-        );
-      }
-      sourcesRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!kategori) {
+      setErrorMsg("Pilih kategori transaksi untuk pencatatan Smart Budgeting.");
+      categoryCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
       return;
     }
 
-    // Check category
-    if (!kategoriTransaksi) {
-      setErrorMessage("Silakan pilih Kategori Transaksi terlebih dahulu.");
-      categoryRef.current?.scrollIntoView({ behavior: "smooth" });
-      return;
-    }
+    const allocationsInput: QrisWalletAllocationInput[] = activeSelectedIds
+      .map((id) => {
+        const src = fundingSources.find((s) => s.id === id);
+        const amt = activeAllocationsMap[id] || 0;
+        if (!src || amt <= 0) return null;
+        const appliedHere =
+          mode === "SMART_AUTO_SPLIT" &&
+          smartPlan.promoApplied &&
+          smartPlan.primarySourceId === src.id;
 
-    // Package allocations
-    const finalAllocations: QrisWalletAllocationInput[] = selectedSourceIds.map(
-      (id) => {
-        const source = fundingSources.find((s) => s.id === id);
-        const isSinglePromo =
-          appliedPromo &&
-          source?.providerName === appliedPromo.providerName;
         return {
-          connectionId: id,
-          providerName: source?.providerName || "U-LET",
-          nominalAlokasi: manualAllocations[id] || 0,
-          promoId: isSinglePromo ? appliedPromo.id : null,
-          nominalPotonganPromo: isSinglePromo
-            ? appliedPromo.nominalPotongan
+          connectionId: src.id,
+          providerName: src.providerName,
+          nominalAlokasi: amt,
+          promoId: appliedHere ? smartPlan.promoApplied?.id || null : null,
+          nominalPotonganPromo: appliedHere
+            ? smartPlan.promoApplied?.nominalPotongan || 0
             : 0,
         };
-      }
-    );
+      })
+      .filter(Boolean) as QrisWalletAllocationInput[];
 
     onProceed({
       modeAlokasi: mode,
-      allocations: finalAllocations,
-      totalDiskon: diskonPromo,
-      totalBayarAkhir,
-      kategoriTransaksi,
-      promoAppliedId: appliedPromo?.id || null,
+      allocations: allocationsInput,
+      totalDiskon: activeDiscount,
+      totalBayarAkhir: totalPayable,
+      kategoriTransaksi: kategori,
+      promoAppliedId:
+        mode === "SMART_AUTO_SPLIT"
+          ? smartPlan.promoApplied?.id || null
+          : null,
     });
   };
 
-  const progressPercent = Math.min(
-    100,
-    Math.max(0, (totalAllocated / (totalBayarAkhir || 1)) * 100)
-  );
+  // Info Smart Budgeting untuk kategori terpilih
+  const selectedCategoryBudget = useMemo(() => {
+    if (!kategori || !budgetSnapshot) return null;
+    return (
+      budgetSnapshot.categories.find(
+        (c) => c.namaKategori.toLowerCase() === kategori.toLowerCase()
+      ) || null
+    );
+  }, [kategori, budgetSnapshot]);
 
   return (
-    <div className="space-y-5">
-      {/* SECTION 1: MERCHANT INFO CARD */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#dfeae2] bg-gradient-to-r from-white to-[#f9fcf8] p-4 shadow-xs sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3">
-          <div className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-[#eaf5e7] text-[#009339]">
-            <Store className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#009339]">
-              MERCHANT TERDETEKSI · {merchant.acquirer || "QRIS Official"}
-            </div>
-            <h3 className="font-heading text-base font-bold text-[#022f3a]">
-              {merchant.merchantName}
-            </h3>
-            <p className="text-xs text-[#71858a]">
-              {merchant.nmid} · {merchant.city}
-            </p>
-          </div>
-        </div>
+    <div className="space-y-4 pb-1">
+      {/* 1. MERCHANT HERO REV1 (Dark teal gradient persis MU 8_QRIS.html) */}
+      <div
+        className="relative overflow-hidden rounded-[22px] p-5 text-white shadow-[0_14px_30px_rgba(2,47,58,0.14)]"
+        style={{
+          background:
+            "linear-gradient(155deg, #074148 0%, #085d50 56%, #0b7952 100%)",
+        }}
+      >
+        <div className="pointer-events-none absolute -top-10 -right-10 h-32 w-32 rounded-full bg-[#7ed957]/15 blur-2xl" />
 
-        <div className="border-t border-[#edf2ec] pt-2 sm:border-t-0 sm:pt-0 sm:text-right">
-          <span className="text-[10px] font-bold text-[#81928d]">
-            Total Tagihan
-          </span>
-          <div className="font-heading text-lg font-black text-[#022f3a]">
-            Rp{merchant.billAmount.toLocaleString("id-ID")}
-          </div>
-        </div>
-      </div>
-
-      {/* SECTION 2: PROMO HUB CTA */}
-      <div className="flex items-center justify-between rounded-xl border border-[#cbe5c2] bg-[#edf8e9] p-3 text-xs">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#009339]" />
-          <span className="font-bold text-[#1f793b]">
-            Promo Hub ({activePromos.length} PROMO TERSEDIA)
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenPromoHub}
-          className="rounded-lg bg-white px-3 py-1 font-extrabold text-[#009339] shadow-xs transition hover:bg-[#f4fbf0]"
-        >
-          Lihat Promo
-        </button>
-      </div>
-
-      {/* SECTION 3: METODE ALOKASI TABS */}
-      <div>
-        <div className="flex gap-2 rounded-xl bg-[#eef4ec] p-1 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setMode("SMART_AUTO_SPLIT")}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 transition ${
-              mode === "SMART_AUTO_SPLIT"
-                ? "bg-white text-[#022f3a] shadow-xs font-extrabold"
-                : "text-[#62777b] hover:text-[#022f3a]"
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[#009339]" />
-            <span>Smart Recommendation</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("CUSTOM_MANUAL")}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 transition ${
-              mode === "CUSTOM_MANUAL"
-                ? "bg-white text-[#022f3a] shadow-xs font-extrabold"
-                : "text-[#62777b] hover:text-[#022f3a]"
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#009339]" />
-            <span>Kustom Manual</span>
-          </button>
-        </div>
-
-        {/* Note / Helper banner */}
-        {mode === "SMART_AUTO_SPLIT" ? (
-          <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-[#edf8e9] p-3 text-[11px] text-[#22723a]">
-            <Info className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-            <p className="leading-relaxed">
-              {smartRecommendation.reason}
-            </p>
-          </div>
-        ) : (
-          <div className="mt-2.5 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#62777b]">
-              Pilih satu atau lebih sumber dana:
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-extrabold tracking-[0.14em] text-[#a5e7ba] uppercase">
+              MERCHANT
             </span>
-            <button
-              type="button"
-              onClick={handleBagiRata}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbe5c2] bg-[#f4fbf0] px-2.5 py-1 text-[11px] font-bold text-[#1f793b] transition hover:bg-[#e4f6df]"
-            >
-              <Split className="h-3 w-3" />
-              <span>Bagi Rata</span>
-            </button>
+            <b className="mt-1 block truncate font-heading text-lg font-extrabold text-white">
+              {merchant.merchantName}
+            </b>
+            <span className="mt-0.5 block text-xs font-medium text-[#d4eee0]">
+              {merchant.acquirer || "QRIS Merchant"}
+            </span>
+            <small className="mt-1 block font-mono text-[10px] text-[#9ecab8]">
+              NMID {merchant.nmid} · {merchant.city || "Jakarta"}
+            </small>
+          </div>
+
+          <div className="text-right">
+            <span className="block text-[10px] font-extrabold tracking-[0.14em] text-[#a5e7ba] uppercase">
+              TOTAL TAGIHAN
+            </span>
+            <strong className="mt-1 block font-heading text-2xl font-black tracking-tight text-white">
+              Rp{billAmount.toLocaleString("id-ID")}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. PROMO HUB — SATU-SATUNYA LOKASI PROMO (TEPAT DI ATAS SMART RECOMMENDATION) */}
+      <div className="relative" ref={promoWrapRef}>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setIsPromoPopoverOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-xs transition active:scale-95 ${
+              isPromoPopoverOpen
+                ? "border-[#009339] bg-[#eef9ea] text-[#022f3a] ring-2 ring-[#7ed957]/30"
+                : "border-[#cfe3d4] bg-white text-[#022f3a] hover:border-[#78c85a] hover:bg-[#f7fcf4]"
+            }`}
+          >
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-[#e3f8dc] text-[#009339]">
+              <Tag className="h-3 w-3" />
+            </span>
+            <span>Promo Hub</span>
+            <span className="rounded-full bg-[#07444a] px-2 py-0.5 text-[10px] font-extrabold text-[#d8ffbd]">
+              {activePromos.length} PROMO
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 text-[#58736a] transition-transform ${
+                isPromoPopoverOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {mode === "SMART_AUTO_SPLIT" && smartPlan.promoApplied && (
+            <span className="rounded-full bg-[#edf8e9] px-2.5 py-1 text-[10px] font-extrabold text-[#1a7437]">
+              Hemat Rp{smartPlan.totalDiskon.toLocaleString("id-ID")} (
+              {smartPlan.promoApplied.providerName})
+            </span>
+          )}
+        </div>
+
+        {/* Floating Promo Hub Popover (Grid 3 kolom persis MU 8_QRIS.html) */}
+        {isPromoPopoverOpen && (
+          <div className="absolute left-0 top-full z-40 mt-2 w-full rounded-[20px] border border-[#dce8de] bg-white p-4 shadow-[0_18px_40px_rgba(2,47,58,0.18)]">
+            <div className="mb-3 flex items-center justify-between border-b border-[#edf3ec] pb-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#009339]" />
+                <strong className="text-xs font-extrabold text-[#022f3a]">
+                  Promo Aktif Mitra Pembayaran
+                </strong>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPromoPopoverOpen(false)}
+                className="text-[11px] font-bold text-[#62777b] hover:text-[#022f3a]"
+              >
+                Tutup
+              </button>
+            </div>
+
+            {activePromos.length === 0 ? (
+              <p className="py-4 text-center text-xs text-[#71858a]">
+                Belum ada promo QRIS aktif saat ini.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {activePromos.map((promo) => {
+                  const estDiscount = computePromoDiscount(promo, billAmount);
+                  const isEligible = billAmount >= promo.minimumTransaksi;
+                  const isAppliedNow =
+                    mode === "SMART_AUTO_SPLIT" &&
+                    smartPlan.promoApplied?.id === promo.id;
+
+                  return (
+                    <div
+                      key={promo.id}
+                      className={`flex flex-col justify-between rounded-2xl border p-3 transition ${
+                        isAppliedNow
+                          ? "border-[#54b848] bg-[#f3fcef]"
+                          : isEligible
+                          ? "border-[#dfe9e1] bg-white hover:border-[#88d474]"
+                          : "border-[#ebefea] bg-[#fafcf9] opacity-80"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <ProviderLogo
+                              id={promo.namaProvider.toLowerCase()}
+                              name={promo.namaProvider}
+                              size="sm"
+                            />
+                            <b className="text-xs font-extrabold text-[#022f3a]">
+                              {promo.namaProvider}
+                            </b>
+                          </div>
+                          {isAppliedNow && (
+                            <span className="rounded-md bg-[#009339] px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+                              DIPAKAI
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="mt-2 text-[11px] font-bold leading-snug text-[#022f3a]">
+                          {promo.judulPromo}
+                        </p>
+                        <p className="mt-1 text-[10px] text-[#6d8286]">
+                          Min. Rp{promo.minimumTransaksi.toLocaleString("id-ID")}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-[#84999d]">
+                          {promo.expiryText || promo.deskripsiSyarat}
+                        </p>
+                      </div>
+
+                      <div className="mt-2 border-t border-[#edf3ec] pt-1.5 text-[10px] font-bold">
+                        {isEligible ? (
+                          <span className="text-[#009339]">
+                            Potongan Rp{estDiscount.toLocaleString("id-ID")}
+                          </span>
+                        ) : (
+                          <span className="text-[#946800]">
+                            Kurang Rp
+                            {(promo.minimumTransaksi - billAmount).toLocaleString(
+                              "id-ID"
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* SECTION 3B: DAFTAR SUMBER DANA */}
-      <div ref={sourcesRef} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {fundingSources.map((source) => {
-          const isSelected = selectedSourceIds.includes(source.id);
-          const currentAlloc = manualAllocations[source.id] || 0;
-          const remainingBalance = source.balance - currentAlloc;
-          const isNegative = remainingBalance < 0;
+      {/* 3. MODE TABS: Smart Recommendation | Manual */}
+      <div className="grid grid-cols-2 rounded-[14px] bg-[#edf5ec] p-1">
+        <button
+          type="button"
+          onClick={() => handleModeSwitch("SMART_AUTO_SPLIT")}
+          className={`h-9 rounded-[11px] text-xs font-extrabold transition ${
+            mode === "SMART_AUTO_SPLIT"
+              ? "bg-white text-[#022f3a] shadow-xs"
+              : "text-[#58736a] hover:text-[#022f3a]"
+          }`}
+        >
+          Smart Recommendation
+        </button>
+        <button
+          type="button"
+          onClick={() => handleModeSwitch("CUSTOM_MANUAL")}
+          className={`h-9 rounded-[11px] text-xs font-extrabold transition ${
+            mode === "CUSTOM_MANUAL"
+              ? "bg-white text-[#022f3a] shadow-xs"
+              : "text-[#58736a] hover:text-[#022f3a]"
+          }`}
+        >
+          Manual
+        </button>
+      </div>
+
+      {/* 4. SMART NOTE / BAGI RATA */}
+      {mode === "SMART_AUTO_SPLIT" ? (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#d4ecd0] bg-[#eef9eb] px-3.5 py-2.5 text-[11px] font-medium text-[#1b5e36]">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#009339]" />
+          <p className="leading-relaxed">{smartPlan.reason}</p>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleBagiRata}
+          className="flex h-10 w-full items-center justify-center rounded-xl bg-[#e5f8df] text-xs font-extrabold text-[#207639] transition hover:bg-[#d8f4cf] active:scale-[0.99]"
+        >
+          Bagi Rata
+        </button>
+      )}
+
+      {/* 5. DAFTAR SUMBER DANA 1-KOLOM (Tanpa link/teks promo per kartu!) */}
+      <div ref={sourceListRef} className="space-y-2">
+        {fundingSources.map((src) => {
+          const isSelected = activeSelectedIds.includes(src.id);
+          const allocVal = activeAllocationsMap[src.id] || 0;
+          const sisaSaldo = Math.max(0, src.balance - (isSelected ? allocVal : 0));
 
           return (
             <div
-              key={source.id}
-              onClick={() => mode === "CUSTOM_MANUAL" && handleToggleSource(source.id)}
-              className={`relative flex flex-col justify-between rounded-2xl border p-3.5 transition ${
+              key={src.id}
+              onClick={() => {
+                if (mode === "CUSTOM_MANUAL") {
+                  handleToggleManualSource(src.id);
+                }
+              }}
+              className={`rounded-2xl border-[1.5px] px-3.5 py-3 transition ${
+                mode === "CUSTOM_MANUAL" ? "cursor-pointer" : "cursor-default"
+              } ${
                 isSelected
-                  ? "border-[#7ed957] bg-[#fbfff9] shadow-xs"
-                  : "border-[#e0eae2] bg-white opacity-85 hover:border-[#b8d6bc]"
-              } ${mode === "CUSTOM_MANUAL" ? "cursor-pointer" : ""}`}
+                  ? "border-[#68ba48] bg-[#f5fcf1] shadow-xs"
+                  : "border-[#dfeae2] bg-white hover:border-[#b7d6be]"
+              }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-between gap-3">
+                {/* Kiri: Checkbox + Logo + Nama Provider & No Akun */}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={mode === "SMART_AUTO_SPLIT"}
+                    aria-label={`Pilih ${src.providerName}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleManualSource(src.id);
+                    }}
+                    className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition ${
+                      isSelected
+                        ? "border-[#009339] bg-[#009339] text-white"
+                        : "border-[#bfd3c6] bg-white"
+                    } ${
+                      mode === "SMART_AUTO_SPLIT" ? "opacity-80 cursor-default" : ""
+                    }`}
+                  >
+                    {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                  </button>
+
                   <ProviderLogo
-                    id={source.providerCode.toLowerCase()}
-                    name={source.providerName}
-                    size="md"
+                    id={src.providerCode.toLowerCase()}
+                    name={src.providerName}
+                    size="sm"
                   />
-                  <div>
-                    <h4 className="text-xs font-bold text-[#022f3a]">
-                      {source.providerName}
-                    </h4>
-                    <span className="text-[10px] text-[#71858a]">
-                      Saldo: Rp{source.balance.toLocaleString("id-ID")}
-                    </span>
+
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-extrabold text-[#022f3a]">
+                      {src.providerName}
+                    </div>
+                    <div className="truncate text-[11px] font-medium text-[#758a8e]">
+                      {src.accountNumber}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {mode === "CUSTOM_MANUAL" && (
+                {/* Kanan: Input Nominal Alokasi */}
+                <div
+                  className="flex flex-col items-end"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="relative">
+                    <span className="absolute top-2 left-2.5 text-[11px] font-bold text-[#71858a]">
+                      Rp
+                    </span>
                     <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => handleToggleSource(source.id)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="h-4 w-4 rounded-sm accent-[#009339]"
+                      type="text"
+                      readOnly={mode === "SMART_AUTO_SPLIT"}
+                      disabled={mode === "SMART_AUTO_SPLIT" && !isSelected}
+                      value={
+                        isSelected && allocVal > 0
+                          ? allocVal.toLocaleString("id-ID")
+                          : mode === "CUSTOM_MANUAL" && allocVal > 0
+                          ? allocVal.toLocaleString("id-ID")
+                          : ""
+                      }
+                      onChange={(e) =>
+                        handleManualInputChange(src.id, e.target.value)
+                      }
+                      placeholder={
+                        mode === "SMART_AUTO_SPLIT"
+                          ? isSelected
+                            ? "0"
+                            : "-"
+                          : "Isi nominal"
+                      }
+                      className={`h-8 w-32 rounded-xl border pr-2.5 pl-8 text-right text-xs font-extrabold transition focus:outline-none ${
+                        mode === "SMART_AUTO_SPLIT"
+                          ? isSelected
+                            ? "border-[#86cf70] bg-white text-[#022f3a]"
+                            : "border-[#edf3ee] bg-[#f7faf6] text-[#9cb0ac]"
+                          : isSelected
+                          ? "border-[#68ba48] bg-white text-[#022f3a] focus:ring-2 focus:ring-[#7ed957]/30"
+                          : "border-[#dce8e0] bg-[#f9fbf8] text-[#5c7276]"
+                      }`}
                     />
-                  )}
+                  </div>
                 </div>
               </div>
 
-              {/* Promo indicator - penjelasan lengkap ada di Promo Hub sesuai mockup */}
-              {source.promoApplicable && (
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenPromoHub();
-                  }}
-                  className="mt-2 text-[10px] font-semibold text-[#009339] flex items-center gap-1 cursor-pointer hover:underline"
-                >
-                  ✨ Ada promo tersedia (Lihat di Promo Hub)
-                </div>
-              )}
-
-              {/* Input allocation */}
-              <div className="mt-3 border-t border-[#f0f5ee] pt-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[11px] font-medium text-[#71858a]">
-                    Alokasi:
+              {/* Baris Saldo Bawah Kanan */}
+              <div className="mt-1.5 flex items-center justify-end gap-2 text-[10px]">
+                <span className="font-semibold text-[#758a8e]">
+                  Saldo: Rp{src.balance.toLocaleString("id-ID")}
+                </span>
+                {isSelected && allocVal > 0 && (
+                  <span className="font-bold text-[#009339]">
+                    · Sisa: Rp{sisaSaldo.toLocaleString("id-ID")}
                   </span>
-                  {mode === "SMART_AUTO_SPLIT" ? (
-                    <span className="font-heading text-xs font-bold text-[#022f3a]">
-                      Rp{currentAlloc.toLocaleString("id-ID")}
-                    </span>
-                  ) : (
-                    <div className="relative">
-                      <span className="absolute top-1.5 left-2 text-[10px] font-bold text-[#71858a]">
-                        Rp
-                      </span>
-                      <input
-                        type="text"
-                        disabled={!isSelected}
-                        value={currentAlloc > 0 ? currentAlloc.toLocaleString("id-ID") : ""}
-                        placeholder="0"
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) =>
-                          handleAllocationChange(source.id, e.target.value)
-                        }
-                        className={`w-28 rounded-lg border py-1 pr-2 pl-7 text-right text-xs font-bold transition focus:outline-none ${
-                          isSelected
-                            ? "border-[#a5d996] bg-white text-[#022f3a] focus:ring-2 focus:ring-[#7ed957]/30"
-                            : "border-transparent bg-gray-50 text-gray-400"
-                        }`}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Sisa Saldo Berjalan */}
-                <div className="mt-1 flex justify-between text-[10px]">
-                  <span className="text-[#81928d]">Sisa saldo:</span>
-                  <span
-                    className={`font-semibold ${
-                      isNegative ? "text-[#e75d58]" : "text-[#58736a]"
-                    }`}
-                  >
-                    Rp{remainingBalance.toLocaleString("id-ID")}
-                  </span>
-                </div>
+                )}
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* SECTION 4: RINGKASAN ALOKASI */}
-      <div className="rounded-2xl border border-[#dfeae2] bg-[#f8faf7] p-4 text-xs">
-        <h4 className="font-heading font-bold text-[#022f3a]">
+      {/* 6. RINGKASAN ALOKASI (.summary-box) */}
+      <div className="rounded-2xl border border-[#dfeae2] bg-[#f8fbf7] p-4 text-xs">
+        <h4 className="mb-2.5 text-[11px] font-extrabold tracking-wider text-[#58736a] uppercase">
           Ringkasan Alokasi
         </h4>
-
-        <div className="mt-2 space-y-1.5 text-[#62777b]">
-          <div className="flex justify-between">
-            <span>Total Tagihan:</span>
-            <span className="font-semibold text-[#022f3a]">
-              Rp{merchant.billAmount.toLocaleString("id-ID")}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[#526a6d]">
+            <span>Tagihan Merchant</span>
+            <span className="font-bold text-[#022f3a]">
+              Rp{billAmount.toLocaleString("id-ID")}
             </span>
           </div>
 
-          {diskonPromo > 0 && (
-            <div className="flex justify-between text-[#009339]">
-              <span>Promo / Diskon:</span>
-              <span className="font-bold">
-                -Rp{diskonPromo.toLocaleString("id-ID")}
-              </span>
+          {activeDiscount > 0 && smartPlan.promoApplied && (
+            <div className="flex items-center justify-between font-bold text-[#009339]">
+              <span>Promo ({smartPlan.promoApplied.providerName})</span>
+              <span>-Rp{activeDiscount.toLocaleString("id-ID")}</span>
             </div>
           )}
 
-          <div className="flex justify-between border-t border-[#e2ece0] pt-1.5 font-bold text-[#022f3a]">
-            <span>Total Pembayaran:</span>
-            <span className="text-sm text-[#009339]">
-              Rp{totalBayarAkhir.toLocaleString("id-ID")}
-            </span>
+          <div className="my-1.5 border-t border-[#e4eee3]" />
+
+          <div className="flex items-center justify-between font-extrabold text-[#022f3a]">
+            <span>Total Pembayaran</span>
+            <span>Rp{totalPayable.toLocaleString("id-ID")}</span>
           </div>
 
-          <div className="flex justify-between text-[11px]">
-            <span>Total Teralokasi:</span>
-            <span className="font-semibold text-[#022f3a]">
+          <div className="flex items-center justify-between text-[#526a6d]">
+            <span>Total Alokasi</span>
+            <span className="font-bold text-[#022f3a]">
               Rp{totalAllocated.toLocaleString("id-ID")}
             </span>
           </div>
-        </div>
 
-        {/* Progress Bar */}
-        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e3ede1]">
-          <div
-            className={`h-full transition-all duration-300 ${
-              sisaAlokasi === 0
-                ? "bg-[#009339]"
-                : sisaAlokasi < 0
-                ? "bg-[#e75d58]"
-                : "bg-[#f5c85b]"
-            }`}
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-
-        {/* Status message */}
-        <div className="mt-2 flex items-center justify-between text-[11px]">
-          <span className="font-medium text-[#71858a]">Sisa Alokasi:</span>
-          {sisaAlokasi === 0 ? (
-            <span className="inline-flex items-center gap-1 font-bold text-[#009339]">
-              <CheckCircle className="h-3 w-3" />
-              Alokasi sudah sesuai (Rp0)
+          <div className="flex items-center justify-between font-extrabold">
+            <span className="text-[#526a6d]">Sisa</span>
+            <span
+              className={
+                Math.abs(remainingToAllocate) < 1
+                  ? "text-[#009339]"
+                  : "text-[#d97706]"
+              }
+            >
+              Rp{remainingToAllocate.toLocaleString("id-ID")}
             </span>
-          ) : sisaAlokasi > 0 ? (
-            <span className="font-bold text-[#946800]">
-              Kurang Rp{sisaAlokasi.toLocaleString("id-ID")}
-            </span>
-          ) : (
-            <span className="font-bold text-[#e75d58]">
-              Lebih Rp{Math.abs(sisaAlokasi).toLocaleString("id-ID")}
-            </span>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* SECTION 5: KATEGORI TRANSAKSI */}
-      <div ref={categoryRef} className="space-y-1.5">
-        <label className="text-xs font-bold text-[#022f3a]">
-          Kategori Transaksi <span className="text-red-500">*</span>
-        </label>
-        <p className="text-[11px] text-[#71858a]">
-          Pilih kategori untuk pencatatan otomatis transaksi ini
-        </p>
-        <select
-          value={kategoriTransaksi}
-          onChange={(e) => {
-            setKategoriTransaksi(e.target.value);
-            setErrorMessage(null);
-          }}
-          className="w-full rounded-xl border border-[#dce8e2] bg-white px-3 py-2.5 text-xs font-semibold text-[#022f3a] focus:border-[#7ed957] focus:ring-2 focus:ring-[#7ed957]/30 focus:outline-none"
-        >
-          <option value="">Pilih kategori transaksi...</option>
-          {QRIS_CATEGORIES.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+      {/* 7. KATEGORI TRANSAKSI — TERHUBUNG LANGSUNG DENGAN SMART BUDGETING */}
+      <div
+        ref={categoryCardRef}
+        className="rounded-2xl border border-[#dfeae2] bg-white p-4"
+      >
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-[#022f3a]">
+            Kategori Transaksi
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#edf8e9] px-2.5 py-0.5 text-[10px] font-bold text-[#1f793b]">
+            <PieChart className="h-3 w-3 text-[#009339]" />
+            <span>Smart Budgeting</span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {QRIS_CATEGORIES.map((cat) => {
+            const isSelected = kategori === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setKategori(cat);
+                  setErrorMsg(null);
+                }}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                  isSelected
+                    ? "border-[#009339] bg-[#e6f9e1] text-[#074148] ring-1 ring-[#7ed957]"
+                    : "border-[#dce8e0] bg-[#f9fbf9] text-[#526a6d] hover:border-[#9ed68c] hover:text-[#022f3a]"
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Status Anggaran Smart Budgeting untuk kategori terpilih */}
+        {selectedCategoryBudget && (
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-[#dfeee0] bg-[#f6fbf4] px-3 py-2 text-[11px]">
+            <span className="font-semibold text-[#476468]">
+              Anggaran {selectedCategoryBudget.namaKategori} (
+              {budgetSnapshot?.periodeLabel}):
+            </span>
+            <span
+              className={`font-extrabold ${
+                selectedCategoryBudget.sisaKategori - totalPayable < 0
+                  ? "text-[#b5423d]"
+                  : "text-[#009339]"
+              }`}
+            >
+              Sisa Rp
+              {selectedCategoryBudget.sisaKategori.toLocaleString("id-ID")}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Floating Error Notification */}
-      {errorMessage && (
-        <div className="flex items-center gap-2 rounded-xl bg-[#fff0ef] p-3 text-xs font-semibold text-[#b5423d] shadow-xs">
-          <AlertCircle className="h-4 w-4 flex-shrink-0 text-[#e75d58]" />
-          <span>{errorMessage}</span>
+      {/* Pesan validasi apabila ada yang belum lengkap */}
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-[#f5c7c4] bg-[#fff1f0] px-3.5 py-2.5 text-xs font-bold text-[#b5423d]">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* FOOTER CTA */}
-      <div className="pt-2">
-        <button
-          type="button"
-          onClick={handleBayarClick}
-          className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold shadow-md transition active:scale-95 ${
-            sisaAlokasi === 0 && kategoriTransaksi
-              ? "bg-[#7ed957] text-[#063c43] shadow-[#7ed957]/30 hover:bg-[#8ee267]"
-              : "bg-[#6ec030]/80 text-[#063c43] hover:bg-[#6ec030]"
-          }`}
-        >
-          <span>Bayar Sekarang</span>
-          <ArrowRight className="h-4 w-4" />
-        </button>
-      </div>
+      {/* 8. CTA BUTTON ("Bayar" persis MU 8_QRIS.html) */}
+      <button
+        type="button"
+        onClick={handlePayClick}
+        className="flex h-12 w-full items-center justify-center rounded-2xl bg-[#7ed957] text-sm font-black text-[#063c43] shadow-lg shadow-[#7ed957]/30 transition hover:bg-[#8be365] active:scale-[0.99]"
+      >
+        Bayar
+      </button>
     </div>
   );
 }

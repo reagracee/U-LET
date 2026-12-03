@@ -7,16 +7,20 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get("userId") || undefined;
 
-    const [fundingSources, promos] = await Promise.all([
+    const [user, fundingSources, promos, budgetSnapshot] = await Promise.all([
+      QrisService.getHeaderUser(userId),
       QrisService.getUserFundingSources(userId),
       QrisService.getActiveQrisPromos(),
+      QrisService.getBudgetSnapshotForQris(userId),
     ]);
 
     return NextResponse.json({
       success: true,
       data: {
+        user,
         fundingSources,
         promos,
+        budgetSnapshot,
       },
     });
   } catch (error: any) {
@@ -50,7 +54,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId") || undefined;
+    const userId = parsed.data.userId || searchParams.get("userId") || undefined;
 
     const result = await QrisService.executePayment(userId, parsed.data);
 

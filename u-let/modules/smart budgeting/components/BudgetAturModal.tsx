@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import { X, Sliders, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
-import { CategoryAllocationItem, SaveBudgetInput } from "../types";
+import { BudgetPeriodType, CategoryAllocationItem, SaveBudgetInput } from "../types";
 
 interface BudgetAturModalProps {
   isOpen: boolean;
   onClose: () => void;
+  periode: BudgetPeriodType;
   periodeLabel: string;
   year: number;
   month: number;
@@ -19,6 +20,7 @@ interface BudgetAturModalProps {
 export function BudgetAturModal({
   isOpen,
   onClose,
+  periode,
   periodeLabel,
   year,
   month,
@@ -27,7 +29,7 @@ export function BudgetAturModal({
   categories,
   onSave,
 }: BudgetAturModalProps) {
-  const [totalAnggaran, setTotalAnggaran] = useState<number>(initialTotal || 4000000);
+  const [totalAnggaran, setTotalAnggaran] = useState<number>(initialTotal ?? 0);
   const [allocations, setAllocations] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function BudgetAturModal({
   // Sync initial values when opened
   useEffect(() => {
     if (isOpen) {
-      setTotalAnggaran(initialTotal || 4000000);
+      setTotalAnggaran(initialTotal ?? 0);
       const initialMap: Record<string, number> = {};
       categories.forEach((c) => {
         initialMap[c.categoryId] = c.nominalAlokasi;
@@ -78,10 +80,10 @@ export function BudgetAturModal({
     setErrorMsg(null);
     try {
       const payload: SaveBudgetInput = {
-        periode: weekNumber ? "WEEKLY" : "MONTHLY",
+        periode,
         year,
         month,
-        weekNumber,
+        weekNumber: periode === "WEEKLY" ? weekNumber || 1 : undefined,
         totalAnggaran,
         allocations: categories.map((c) => ({
           categoryId: c.categoryId,

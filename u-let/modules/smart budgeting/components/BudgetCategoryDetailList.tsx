@@ -12,7 +12,6 @@ import {
   Users,
   MoreHorizontal,
   Info,
-  Tag,
 } from "lucide-react";
 import { CategoryAllocationItem } from "../types";
 
@@ -23,7 +22,6 @@ interface BudgetCategoryDetailListProps {
   onSelectCategory: (categoryName: string) => void;
 }
 
-// Icon mapper
 function getCategoryIcon(iconName: string) {
   switch (iconName) {
     case "Utensils":
@@ -55,17 +53,28 @@ export function BudgetCategoryDetailList({
 }: BudgetCategoryDetailListProps) {
   return (
     <div className="overflow-hidden rounded-3xl border border-[#dfeae2] bg-white shadow-lg shadow-[#022f3a]/4">
-      {/* Header with Dark Green U-LET Gradient */}
-      <div className="bg-gradient-to-r from-[#073d44] via-[#06484b] to-[#073d44] p-5 text-center text-white">
+      {/* Header Dark Green Gradient sesuai MU_Smart Budgeting.html */}
+      <div
+        className="p-5 text-center text-white"
+        style={{
+          background:
+            "linear-gradient(155deg, #073d44 0%, #06484b 56%, #073d44 100%)",
+        }}
+      >
         <h3 className="font-heading text-lg font-bold">Rincian Anggaran</h3>
         <p className="mt-0.5 text-xs text-[#a8c6bf]">{periodeLabel}</p>
       </div>
 
-      {/* 1-Column List of Categories */}
+      {/* 1-Column Interactive List */}
       <div className="divide-y divide-[#edf3ec] p-3 sm:p-5">
         {categories.map((cat) => {
           const isSelected = selectedCategoryName === cat.namaKategori;
           const barWidth = Math.min(100, Math.max(0, cat.persentasePenggunaan));
+          const isOver = cat.status === "Melebihi anggaran";
+          const overAmount = Math.max(
+            0,
+            cat.nominalTerpakai - cat.nominalAlokasi
+          );
 
           return (
             <div
@@ -78,11 +87,10 @@ export function BudgetCategoryDetailList({
                   : "hover:bg-[#fbfdfa]"
               }`}
             >
-              {/* Top row: Identity and Status Tag */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div
-                    className={`grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl transition ${
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${
                       isSelected
                         ? "bg-[#009339] text-white"
                         : "bg-[#edf8e9] text-[#009339] group-hover:bg-[#e4f6df]"
@@ -91,9 +99,16 @@ export function BudgetCategoryDetailList({
                     {getCategoryIcon(cat.ikonKategori)}
                   </div>
                   <div>
-                    <h4 className="font-heading text-sm font-bold text-[#022f3a]">
-                      {cat.namaKategori}
-                    </h4>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="font-heading text-sm font-bold text-[#022f3a]">
+                        {cat.namaKategori}
+                      </h4>
+                      {cat.qrisExpenseCount && cat.qrisExpenseCount > 0 ? (
+                        <span className="rounded-full bg-[#e6f7e1] px-2 py-0.5 text-[10px] font-bold text-[#1d753b]">
+                          {cat.qrisExpenseCount}x QRIS
+                        </span>
+                      ) : null}
+                    </div>
                     <span className="text-[11px] font-semibold text-[#81928d]">
                       Rp{cat.nominalTerpakai.toLocaleString("id-ID")}{" "}
                       <span className="font-normal text-[#a6b5b0]">/</span> Rp
@@ -102,33 +117,39 @@ export function BudgetCategoryDetailList({
                   </div>
                 </div>
 
-                {/* Status Tag */}
+                {/* Status Badge & Sisa/Lebih */}
                 <div className="flex flex-col items-end gap-1">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide ${
-                      cat.status === "Melebihi anggaran"
-                        ? "bg-[#fff0ef] text-[#b5423d] border border-[#f1d1ce]"
+                      isOver
+                        ? "border border-[#f1d1ce] bg-[#fff0ef] text-[#b5423d]"
                         : cat.status === "Mencapai batas"
-                        ? "bg-[#fff6e6] text-[#8c6416] border border-[#f3dfbb]"
+                        ? "border border-[#f3dfbb] bg-[#fff6e6] text-[#8c6416]"
                         : cat.status === "Mendekati batas"
-                        ? "bg-[#fffbe6] text-[#946800] border border-[#fae8a8]"
-                        : "bg-[#edf8e9] text-[#1e783a] border border-[#d8efd2]"
+                        ? "border border-[#fae8a8] bg-[#fffbe6] text-[#946800]"
+                        : "border border-[#d8efd2] bg-[#edf8e9] text-[#1e783a]"
                     }`}
                   >
                     {cat.status}
                   </span>
-                  <span className="text-[10px] text-[#71858a]">
-                    Sisa: Rp{cat.sisaKategori.toLocaleString("id-ID")}
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      isOver ? "text-[#b5423d]" : "text-[#71858a]"
+                    }`}
+                  >
+                    {isOver
+                      ? `Lebih: Rp${overAmount.toLocaleString("id-ID")}`
+                      : `Sisa: Rp${cat.sisaKategori.toLocaleString("id-ID")}`}
                   </span>
                 </div>
               </div>
 
-              {/* Progress bar row */}
+              {/* Progress Bar */}
               <div className="flex items-center gap-3">
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#edf4ed]">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
-                      cat.status === "Melebihi anggaran"
+                      isOver
                         ? "bg-[#e75d58]"
                         : cat.status === "Mencapai batas"
                         ? "bg-[#f59e0b]"
@@ -140,8 +161,8 @@ export function BudgetCategoryDetailList({
                   />
                 </div>
                 <span
-                  className={`w-10 text-right text-xs font-black ${
-                    cat.status === "Melebihi anggaran"
+                  className={`w-11 text-right text-xs font-black ${
+                    isOver
                       ? "text-[#e75d58]"
                       : cat.status === "Mendekati batas" ||
                         cat.status === "Mencapai batas"
@@ -157,12 +178,11 @@ export function BudgetCategoryDetailList({
         })}
       </div>
 
-      {/* Prototype Simulator Note */}
+      {/* Prototype Note */}
       <div className="flex items-center justify-center gap-1.5 border-t border-[#edf3ec] bg-[#fbfdfa] p-3 text-[11px] text-[#71858a]">
         <Info className="h-3.5 w-3.5 text-[#009339]" />
         <span>
-          Data pengeluaran dan insight pada tampilan ini merupakan simulasi
-          untuk kebutuhan prototype.
+          Data pengeluaran dan insight pada tampilan ini terhubung dengan QRIS serta dilengkapi simulasi prototype.
         </span>
       </div>
     </div>

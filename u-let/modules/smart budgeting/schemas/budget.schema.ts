@@ -10,6 +10,7 @@ export const saveBudgetCategoryAllocationSchema = z.object({
 
 export const saveBudgetSchema = z
   .object({
+    userId: z.string().optional(),
     periode: z.enum(["WEEKLY", "MONTHLY"]),
     year: z.number().int().min(2020).max(2035),
     month: z.number().int().min(1).max(12),
@@ -39,6 +40,7 @@ export const queryBudgetSchema = z.object({
   year: z.coerce.number().int().default(2026),
   month: z.coerce.number().int().default(11),
   weekNumber: z.coerce.number().int().optional(),
+  autoLatest: z.coerce.boolean().optional(),
 });
 
 export type SaveBudgetInput = z.infer<typeof saveBudgetSchema>;

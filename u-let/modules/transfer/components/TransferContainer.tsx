@@ -475,6 +475,7 @@ export const TransferContainer: React.FC<TransferContainerProps> = ({
               {/* Step 2: Transfer Details */}
               {step === "DETAIL" && (
                 <Step2Detail
+                  userId={userId}
                   destinationType={destinationType}
                   banks={banks}
                   ewallets={ewallets}

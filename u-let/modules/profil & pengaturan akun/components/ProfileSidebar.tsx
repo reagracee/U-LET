@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand";
+import { readClientSession } from "@/lib/client-session";
 
 interface ProfileSidebarProps {
   onOpenSettingsModal?: () => void;
@@ -13,6 +14,23 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
   onOpenSettingsModal,
   onOpenHelpModal,
 }) => {
+  const [subCount, setSubCount] = useState(0);
+
+  useEffect(() => {
+    const session = readClientSession();
+    const query = session.userId
+      ? `?userId=${encodeURIComponent(session.userId)}`
+      : "";
+    fetch(`/api/notifications${query}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && json.data) {
+          setSubCount(json.data.subscriptionReminderCount || 0);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <aside className="fixed top-0 bottom-0 left-0 w-[238px] p-5 pb-4 bg-gradient-to-b from-[#073d44] via-[#06484b] to-[#07363e] text-[#d7e9df] flex flex-col z-20 shadow-xl hidden md:flex border-r border-white/5">
       {/* Brand Logo */}
@@ -71,14 +89,19 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
         </Link>
 
         <Link
-          href="/dashboard"
+          href="/subscription-reminder"
           className="w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold text-[#c2d8d2] hover:bg-white/10 hover:text-white transition-all"
         >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect height="17" rx="2" width="18" x="3" y="4" />
             <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
-          <span>Subscription Reminder</span>
+          <span className="truncate">Subscription Reminder</span>
+          {subCount > 0 && (
+            <span className="ml-auto rounded-full bg-[#7ed957] px-1.5 py-0.5 text-[9px] font-extrabold text-[#022f3a]">
+              {subCount}
+            </span>
+          )}
         </Link>
 
         <Link

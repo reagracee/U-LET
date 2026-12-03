@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X, ArrowLeft } from "lucide-react";
 import {
+  QrisBudgetSnapshot,
   QrisFundingSource,
   QrisMerchantPayload,
   QrisPromoItem,
@@ -16,40 +17,56 @@ import { QrisStep4Receipt } from "./QrisStep4Receipt";
 
 interface QrisPaymentModalProps {
   isOpen: boolean;
+  userId?: string;
   merchant: QrisMerchantPayload | null;
   fundingSources: QrisFundingSource[];
   activePromos: QrisPromoItem[];
+  budgetSnapshot?: QrisBudgetSnapshot | null;
   onClose: () => void;
-  onOpenPromoHub: () => void;
   onSuccess: () => void;
 }
 
 export function QrisPaymentModal({
   isOpen,
+  userId,
   merchant,
   fundingSources,
   activePromos,
+  budgetSnapshot,
   onClose,
-  onOpenPromoHub,
   onSuccess,
 }: QrisPaymentModalProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [modeAlokasi, setModeAlokasi] = useState<
     "SMART_AUTO_SPLIT" | "CUSTOM_MANUAL"
   >("SMART_AUTO_SPLIT");
-  const [allocations, setAllocations] = useState<QrisWalletAllocationInput[]>([]);
+  const [allocations, setAllocations] = useState<QrisWalletAllocationInput[]>(
+    []
+  );
   const [totalDiskon, setTotalDiskon] = useState<number>(0);
   const [totalBayarAkhir, setTotalBayarAkhir] = useState<number>(0);
   const [kategoriTransaksi, setKategoriTransaksi] = useState<string>("");
-  const [promoAppliedId, setPromoAppliedId] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [transactionResult, setTransactionResult] =
     useState<QrisTransactionResult | null>(null);
 
+  // Reset setiap kali modal dibuka untuk merchant baru
+  useEffect(() => {
+    if (isOpen && merchant) {
+      setStep(1);
+      setModeAlokasi("SMART_AUTO_SPLIT");
+      setAllocations([]);
+      setTotalDiskon(0);
+      setTotalBayarAkhir(merchant.billAmount);
+      setKategoriTransaksi("");
+      setTransactionResult(null);
+      setIsLoading(false);
+    }
+  }, [isOpen, merchant]);
+
   if (!isOpen || !merchant) return null;
 
-  // Step 1 -> Step 2
   const handleProceedFromStep1 = (data: {
     modeAlokasi: "SMART_AUTO_SPLIT" | "CUSTOM_MANUAL";
     allocations: QrisWalletAllocationInput[];
@@ -63,26 +80,24 @@ export function QrisPaymentModal({
     setTotalDiskon(data.totalDiskon);
     setTotalBayarAkhir(data.totalBayarAkhir);
     setKategoriTransaksi(data.kategoriTransaksi);
-    setPromoAppliedId(data.promoAppliedId || null);
     setStep(2);
   };
 
-  // Step 2 -> Step 3
   const handleProceedToPin = () => {
     setStep(3);
   };
 
-  // Step 3 PIN Submission
-  const handleSubmitPin = async (
-    pin: string,
-    simulateRollback: boolean
-  ) => {
+  const handleSubmitPin = async (pin: string, simulateRollback: boolean) => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/qris", {
+      const endpoint = userId
+        ? `/api/qris?userId=${encodeURIComponent(userId)}`
+        : "/api/qris";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          userId,
           merchantName: merchant.merchantName,
           nmid: merchant.nmid,
           acquirer: merchant.acquirer,
@@ -119,45 +134,44 @@ export function QrisPaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#011d23]/50 p-3 sm:p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col rounded-3xl border border-white/80 bg-white p-5 shadow-2xl shadow-[#022f3a]/30 sm:p-7">
-        {/* MODAL HEADER */}
-        <div className="flex items-center justify-between border-b border-[#e5eee7] pb-4">
-          {/* Back button (Only for Step 2 & Step 3) */}
-          <div className="w-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#022f3a]/45 p-3 backdrop-blur-md sm:p-4">
+      <div className="relative flex max-h-[90vh] w-full max-w-[540px] flex-col rounded-[24px] border border-white/80 bg-white shadow-2xl shadow-[#022f3a]/30">
+        {/* MODAL HEAD (68px persis MU 8_QRIS.html) */}
+        <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-[#e5eee7] px-5 sm:px-6">
+          <div className="w-9">
             {(step === 2 || step === 3) && (
               <button
                 type="button"
-                onClick={() => setStep((prev) => (prev - 1) as any)}
-                className="grid h-8 w-8 place-items-center rounded-xl bg-[#f2f7f1] text-[#42676c] transition hover:bg-[#e4efe2] active:scale-95"
+                onClick={() => setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4)}
+                className="grid h-9 w-9 place-items-center rounded-xl bg-[#f2f7f1] text-[#42676c] transition hover:bg-[#e4efe2] active:scale-95"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          <h2 className="font-heading text-lg font-bold text-[#022f3a]">
+          <h2 className="font-heading text-lg font-extrabold text-[#022f3a]">
             Pembayaran QRIS
           </h2>
 
-          {/* Close button X */}
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-xl bg-[#f2f7f1] text-[#42676c] transition hover:bg-[#e4efe2] active:scale-95"
+            aria-label="Tutup modal"
+            className="grid h-9 w-9 place-items-center rounded-xl bg-[#f2f7f1] text-[#42676c] transition hover:bg-[#e4efe2] active:scale-95"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* MODAL CONTENT */}
-        <div className="mt-4 flex-1 overflow-y-auto pr-1">
+        {/* MODAL BODY */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           {step === 1 && (
             <QrisStep1Detail
               merchant={merchant}
               fundingSources={fundingSources}
               activePromos={activePromos}
-              onOpenPromoHub={onOpenPromoHub}
+              budgetSnapshot={budgetSnapshot}
               onProceed={handleProceedFromStep1}
             />
           )}

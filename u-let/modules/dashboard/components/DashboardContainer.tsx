@@ -16,6 +16,9 @@ import { DashboardData, DashboardModalType } from "../types";
 import { TransferContainer } from "@/modules/transfer";
 import { TopupContainer } from "@/modules/top up";
 import { QrisRecommendationModal } from "@/modules/ai recommendation";
+import { SplitBillContainer } from "@/modules/split bill";
+import { PulsaContainer } from "@/modules/top up pulsa";
+import { DataPackageContainer } from "@/modules/top up paket data";
 
 export const DashboardContainer: React.FC = () => {
   const router = useRouter();
@@ -77,8 +80,12 @@ export const DashboardContainer: React.FC = () => {
                 nomor_hp: json.data.user.nomorHp,
                 status_kyc: json.data.user.statusKyc,
                 limit_transaksi: json.data.user.limitTransaksi,
+                urlFotoProfil: json.data.user.urlFotoProfil ?? parsed.urlFotoProfil,
               })
             );
+            if (json.data.user.urlFotoProfil) {
+              localStorage.setItem("u_let_avatar", json.data.user.urlFotoProfil);
+            }
           }
         }
       }
@@ -254,6 +261,7 @@ export const DashboardContainer: React.FC = () => {
         activeView={activeView}
         setActiveView={setActiveView}
         onOpenVault={() => setActiveModal("vault")}
+        subscriptionCount={data.subscriptionReminderCount ?? 0}
       />
 
       {/* Main Area */}
@@ -316,6 +324,12 @@ export const DashboardContainer: React.FC = () => {
                 setActiveModal("transfer");
               } else if (serviceName === "Top Up") {
                 setActiveModal("topup");
+              } else if (serviceName === "Split Bill") {
+                setActiveModal("split-bill");
+              } else if (serviceName === "Pulsa") {
+                setActiveModal("pulsa");
+              } else if (serviceName === "Paket Data") {
+                setActiveModal("paket-data");
               } else if (serviceName === "QRIS" || serviceName === "Scan QRIS") {
                 router.push("/qris");
               } else {
@@ -334,7 +348,8 @@ export const DashboardContainer: React.FC = () => {
 
             {/* Ringkasan Subscription Reminder (Kalender) */}
             <SubscriptionCalendarWidget
-              onManage={() => showToast("Membuka Manajemen Subscription Reminder")}
+              subscriptions={data.subscriptions}
+              onManage={() => router.push("/subscription-reminder")}
             />
           </div>
 
@@ -373,6 +388,42 @@ export const DashboardContainer: React.FC = () => {
       {/* Smart AI Recommendation QRIS Modal (US-11) */}
       <QrisRecommendationModal
         isOpen={activeModal === "qris"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Split Bill Full Modal (US-14) */}
+      <SplitBillContainer
+        isOpen={activeModal === "split-bill"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Isi Ulang Pulsa Full Modal (US-15) */}
+      <PulsaContainer
+        isOpen={activeModal === "pulsa"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Isi Ulang Paket Data Full Modal (US-16) */}
+      <DataPackageContainer
+        isOpen={activeModal === "paket-data"}
         onClose={() => {
           setActiveModal(null);
           fetchDashboardData();

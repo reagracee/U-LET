@@ -53,6 +53,7 @@ export function BudgetPeriodPopover({
   const [draftYear, setDraftYear] = useState<number>(currentYear);
   const [draftMonth, setDraftMonth] = useState<number>(currentMonth);
   const [draftWeek, setDraftWeek] = useState<number>(currentWeek);
+  const [isDraggingWeek, setIsDraggingWeek] = useState(false);
 
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -65,7 +66,6 @@ export function BudgetPeriodPopover({
     }
   }, [isOpen, currentPeriode, currentYear, currentMonth, currentWeek]);
 
-  // Click outside to close
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -75,15 +75,22 @@ export function BudgetPeriodPopover({
         onClose();
       }
     }
+    function handleMouseUp() {
+      setIsDraggingWeek(false);
+    }
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      window.addEventListener("mouseup", handleMouseUp);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("mouseup", handleMouseUp);
     };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const daysInMonth = new Date(Date.UTC(draftYear, draftMonth, 0)).getUTCDate();
 
   const handlePrevMonth = () => {
     if (draftMonth === 1) {
@@ -113,28 +120,30 @@ export function BudgetPeriodPopover({
     onClose();
   };
 
-  // Draft label preview
   const monthName = MONTHS[draftMonth - 1];
   let previewText = `${monthName} ${draftYear}`;
   if (draftPeriode === "WEEKLY") {
     const startDay = (draftWeek - 1) * 7 + 1;
-    const endDay = Math.min(draftWeek * 7, 30);
-    previewText = `Minggu ${draftWeek} (${startDay}–${endDay} ${monthName.slice(0, 3)} ${draftYear})`;
+    const endDay = Math.min(draftWeek * 7, daysInMonth);
+    previewText = `Minggu ${draftWeek} (${startDay}–${endDay} ${monthName.slice(
+      0,
+      3
+    )} ${draftYear})`;
   }
 
   return (
     <div
       ref={popoverRef}
-      className="absolute right-0 top-full z-40 mt-2 w-80 sm:w-96 rounded-3xl border border-[#dce8e2] bg-white p-5 shadow-2xl shadow-[#022f3a]/15 animate-in fade-in zoom-in-95 duration-150"
+      className="absolute right-0 top-full z-40 mt-2 w-80 rounded-3xl border border-[#dce8e2] bg-white p-5 shadow-2xl shadow-[#022f3a]/15 sm:w-96"
     >
-      {/* Mode Segmented Control: Mingguan vs Bulanan */}
+      {/* Segmented Control: Bulanan | Mingguan */}
       <div className="flex rounded-xl bg-[#edf4ed] p-1 text-xs font-bold">
         <button
           type="button"
           onClick={() => setDraftPeriode("MONTHLY")}
           className={`flex-1 rounded-lg py-2 transition ${
             draftPeriode === "MONTHLY"
-              ? "bg-white text-[#022f3a] shadow-xs font-extrabold"
+              ? "bg-white font-extrabold text-[#022f3a] shadow-xs"
               : "text-[#62777b] hover:text-[#022f3a]"
           }`}
         >
@@ -145,7 +154,7 @@ export function BudgetPeriodPopover({
           onClick={() => setDraftPeriode("WEEKLY")}
           className={`flex-1 rounded-lg py-2 transition ${
             draftPeriode === "WEEKLY"
-              ? "bg-white text-[#022f3a] shadow-xs font-extrabold"
+              ? "bg-white font-extrabold text-[#022f3a] shadow-xs"
               : "text-[#62777b] hover:text-[#022f3a]"
           }`}
         >
@@ -198,7 +207,6 @@ export function BudgetPeriodPopover({
         </button>
       </div>
 
-      {/* Content for Monthly mode */}
       {draftPeriode === "MONTHLY" ? (
         <div className="py-6 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#edf8e9] text-[#009339]">
@@ -208,13 +216,12 @@ export function BudgetPeriodPopover({
             Mode Anggaran Bulanan
           </h4>
           <p className="mt-1 text-xs text-[#71858a]">
-            Menampilkan ringkasan dan alokasi penuh untuk bulan {monthName} {draftYear}.
+            Menampilkan ringkasan dan alokasi penuh untuk bulan {monthName}{" "}
+            {draftYear}.
           </p>
         </div>
       ) : (
-        /* Content for Weekly mode */
-        <div className="mt-3 space-y-2">
-          {/* Day Headers */}
+        <div className="mt-3 space-y-2 select-none">
           <div className="grid grid-cols-7 text-center text-[10px] font-extrabold uppercase text-[#71858a]">
             <span>Sen</span>
             <span>Sel</span>
@@ -225,17 +232,24 @@ export function BudgetPeriodPopover({
             <span>Min</span>
           </div>
 
-          {/* Week rows */}
           <div className="space-y-1.5 pt-1">
             {[1, 2, 3, 4, 5].map((w) => {
               const startDay = (w - 1) * 7 + 1;
-              const endDay = Math.min(w * 7, 30);
+              if (startDay > daysInMonth) return null;
+              const endDay = Math.min(w * 7, daysInMonth);
               const isSelected = draftWeek === w;
 
               return (
                 <button
                   key={w}
                   type="button"
+                  onMouseDown={() => {
+                    setIsDraggingWeek(true);
+                    setDraftWeek(w);
+                  }}
+                  onMouseEnter={() => {
+                    if (isDraggingWeek) setDraftWeek(w);
+                  }}
                   onClick={() => setDraftWeek(w)}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs transition ${
                     isSelected
@@ -253,12 +267,11 @@ export function BudgetPeriodPopover({
             })}
           </div>
           <p className="text-center text-[10px] text-[#81928d]">
-            Pilih rentang Senin–Minggu untuk memantau pengeluaran mingguan.
+            Klik atau geser baris minggu untuk memilih rentang Senin–Minggu.
           </p>
         </div>
       )}
 
-      {/* Footer Popover */}
       <div className="mt-4 flex items-center justify-between border-t border-[#edf2ec] pt-3">
         <div className="text-[11px]">
           <span className="block text-[#81928d]">Pilihan:</span>

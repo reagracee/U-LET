@@ -1,3 +1,11 @@
+export interface QrisHeaderUser {
+  id: string;
+  nama: string;
+  email?: string | null;
+  statusKyc: boolean;
+  urlFotoProfil?: string | null;
+}
+
 export interface QrisMerchantPayload {
   merchantName: string;
   nmid: string;
@@ -9,8 +17,8 @@ export interface QrisMerchantPayload {
 }
 
 export interface QrisFundingSource {
-  id: string; // connection id or "internal-wallet"
-  providerCode: string; // GOPAY, DANA, OVO, SHOPEEPAY, BCA, U-LET
+  id: string; // connection id or "source-ulet-internal"
+  providerCode: string; // ULET, GOPAY, OVO, DANA, SHOPEEPAY, BCA, ...
   providerName: string;
   accountNumber: string;
   balance: number;
@@ -20,6 +28,8 @@ export interface QrisFundingSource {
     judulPromo: string;
     nominalPotongan: number;
     minimumTransaksi: number;
+    promoType?: "PERCENT" | "FIXED";
+    promoRate?: number;
   } | null;
 }
 
@@ -39,9 +49,27 @@ export interface QrisPromoItem {
   deskripsiSyarat: string;
   nominalPotongan: number;
   minimumTransaksi: number;
+  promoType: "PERCENT" | "FIXED";
+  promoRate?: number;
+  expiryText?: string;
   statusAktif: boolean;
   waktuBerlakuMulai: string;
   waktuBerlakuSelesai: string;
+}
+
+export interface QrisBudgetCategoryHint {
+  namaKategori: string;
+  nominalAlokasi: number;
+  nominalTerpakai: number;
+  sisaKategori: number;
+  persentasePenggunaan: number;
+}
+
+export interface QrisBudgetSnapshot {
+  periodeLabel: string;
+  year: number;
+  month: number;
+  categories: QrisBudgetCategoryHint[];
 }
 
 export interface QrisTransactionResult {
@@ -66,6 +94,14 @@ export interface QrisTransactionResult {
   }[];
   waktuTransaksi: string;
   catatanKegagalan?: string | null;
+  budgetUpdated?: {
+    periodeLabel: string;
+    year: number;
+    month: number;
+    kategori: string;
+    persentaseBaru: number;
+    sisaKategoriBaru: number;
+  } | null;
 }
 
 export const QRIS_CATEGORIES = [

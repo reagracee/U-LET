@@ -50,6 +50,13 @@ model User {
   budgetCategoryAllocations BudgetCategoryAllocation[]
   budgetExpenseRecords     BudgetExpenseRecord[]
   budgetInsightsAndAlerts  BudgetInsightAndAlert[]
+  userSubscriptions        UserSubscription[]
+  subscriptionReminderLogs SubscriptionReminderLog[]
+  createdSplitBills        SplitBill[]               @relation("SplitBillCreator")
+  splitBillMemberships     SplitBillMember[]         @relation("SplitBillMemberUser")
+  splitBillPayments        SplitBillPayment[]        @relation("SplitBillPayerUser")
+  pulsaTransactions        PulsaTransaction[]
+  dataPackageTransactions  DataPackageTransaction[]
 
   @@map("users")
 }
@@ -731,4 +738,259 @@ model BudgetInsightAndAlert {
   waktu_dibuat        DateTime                  @default(now()) @map("waktu_dibuat")
 
   @@map("budget_insights_and_alerts")
+}
+
+// ==========================================
+// US-13: Subscription Reminder & Billing Tracker
+// ==========================================
+
+// Tabel user_subscriptions (US-13 — Catatan Langganan Pengguna)
+model UserSubscription {
+  id                  String                         @id @default(uuid())
+  userId              String                         @map("user_id")
+  user                User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nama_layanan        String                         @map("nama_layanan")
+  nominal_pembayaran  Float                          @map("nominal_pembayaran")
+  tanggal_jatuh_tempo DateTime                       @map("tanggal_jatuh_tempo")
+  periode_tagihan     String                         @default("MONTHLY") @map("periode_tagihan") // WEEKLY | MONTHLY | YEARLY | ONCE
+  sumber_dana         String?                        @default("Belum ditentukan") @map("sumber_dana")
+  waktu_pengingat     String                         @default("3_DAYS_BEFORE") @map("waktu_pengingat") // 7_DAYS_BEFORE | 3_DAYS_BEFORE | 1_DAY_BEFORE | ON_DUE_DATE
+  frekuensi_pengingat String                         @default("CUSTOM") @map("frekuensi_pengingat") // CUSTOM | ONCE | DAILY
+  warna_kartu         String                         @default("#E3404C") @map("warna_kartu")
+  warna_nominal_tag   String                         @default("#FFFFFF") @map("warna_nominal_tag")
+  status_langganan    String                         @default("ACTIVE") @map("status_langganan") // ACTIVE | INACTIVE
+  waktu_dibuat        DateTime                       @default(now()) @map("waktu_dibuat")
+  waktu_diperbarui    DateTime                       @updatedAt @map("waktu_diperbarui")
+  createdAt           DateTime                       @default(now())
+  updatedAt           DateTime                       @updatedAt
+  reminderSchedules   SubscriptionReminderSchedule[]
+  reminderLogs        SubscriptionReminderLog[]
+
+  @@map("user_subscriptions")
+}
+
+// Tabel subscription_reminder_schedules (Normalisasi 1NF multi-waktu pengingat H-7, H-3, H-1, Hari-H)
+model SubscriptionReminderSchedule {
+  id             String           @id @default(uuid())
+  subscriptionId String           @map("subscription_id")
+  subscription   UserSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  lead_days      Int              @map("lead_days") // 7 | 3 | 1 | 0
+  kode_waktu     String           @map("kode_waktu") // 7_DAYS_BEFORE | 3_DAYS_BEFORE | 1_DAY_BEFORE | ON_DUE_DATE
+  createdAt      DateTime         @default(now())
+
+  @@unique([subscriptionId, lead_days])
+  @@map("subscription_reminder_schedules")
+}
+
+// Tabel subscription_reminder_logs (US-13 — Riwayat Notifikasi Pengingat Langganan)
+model SubscriptionReminderLog {
+  id                         String           @id @default(uuid())
+  subscriptionId             String           @map("subscription_id")
+  subscription               UserSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  userId                     String           @map("user_id")
+  user                       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tanggal_jatuh_tempo_target DateTime         @map("tanggal_jatuh_tempo_target")
+  judul_notifikasi           String           @map("judul_notifikasi")
+  pesan_notifikasi           String           @map("pesan_notifikasi")
+  status_pengiriman          String           @default("SCHEDULED") @map("status_pengiriman") // SCHEDULED | SENT | CANCELLED
+  sudah_dibaca               Boolean          @default(false) @map("sudah_dibaca")
+  waktu_dijadwalkan          DateTime         @default(now()) @map("waktu_dijadwalkan")
+  waktu_terkirim             DateTime?        @map("waktu_terkirim")
+  createdAt                  DateTime         @default(now())
+
+  @@map("subscription_reminder_logs")
+}
+
+// Tabel split_bills (US-14 — Header Split Bill & Bill Sharing)
+model SplitBill {
+  id                      String             @id @default(uuid())
+  creatorUserId           String             @map("creator_user_id")
+  creator                 User               @relation("SplitBillCreator", fields: [creatorUserId], references: [id], onDelete: Cascade)
+  kode_struk_split        String             @unique @map("kode_struk_split")
+  nama_tagihan            String             @map("nama_tagihan")
+  total_nominal_tagihan   Float              @map("total_nominal_tagihan")
+  kategori_transaksi      String             @map("kategori_transaksi")
+  keterangan              String?            @map("keterangan")
+  foto_tagihan_url        String?            @map("foto_tagihan_url")
+  jumlah_anggota          Int                @map("jumlah_anggota")
+  metode_pembagian        String             @default("EQUAL_SPLIT") @map("metode_pembagian") // EQUAL_SPLIT | CUSTOM_MANUAL
+  selisih_pembulatan      Float              @default(0) @map("selisih_pembulatan")
+  status_split_bill       String             @default("ACTIVE") @map("status_split_bill") // ACTIVE | SETTLED | CANCELLED
+  dibatalkan_oleh_user_id String?            @map("dibatalkan_oleh_user_id")
+  waktu_dibatalkan        DateTime?          @map("waktu_dibatalkan")
+  waktu_dibuat            DateTime           @default(now()) @map("waktu_dibuat")
+  waktu_diperbarui        DateTime           @updatedAt @map("waktu_diperbarui")
+  members                 SplitBillMember[]
+  payments                SplitBillPayment[]
+
+  @@map("split_bills")
+}
+
+// Tabel split_bill_members (US-14 — Kewajiban & Status Anggota Split Bill)
+model SplitBillMember {
+  id                     String            @id @default(uuid())
+  splitBillId            String            @map("split_bill_id")
+  splitBill              SplitBill         @relation(fields: [splitBillId], references: [id], onDelete: Cascade)
+  memberUserId           String            @map("member_user_id")
+  member                 User              @relation("SplitBillMemberUser", fields: [memberUserId], references: [id], onDelete: Cascade)
+  apakah_pembuat         Boolean           @default(false) @map("apakah_pembuat")
+  metode_penambahan      String            @default("CONTACT_PICKER") @map("metode_penambahan") // CREATOR_SELF | CONTACT_PICKER | MANUAL_SEARCH
+  nominal_kewajiban      Float             @map("nominal_kewajiban")
+  penyesuaian_pembulatan Float             @default(0) @map("penyesuaian_pembulatan")
+  status_pembayaran      String            @default("UNPAID") @map("status_pembayaran") // CREATOR | UNPAID | PAID | REFUNDED | CANCELLED
+  waktu_pelunasan        DateTime?         @map("waktu_pelunasan")
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  payment                SplitBillPayment?
+
+  @@unique([splitBillId, memberUserId])
+  @@map("split_bill_members")
+}
+
+// Tabel split_bill_payments (US-14 — Audit Pembayaran & Refund Anggota Split Bill)
+model SplitBillPayment {
+  id                String          @id @default(uuid())
+  splitBillId       String          @map("split_bill_id")
+  splitBill         SplitBill       @relation(fields: [splitBillId], references: [id], onDelete: Cascade)
+  splitBillMemberId String          @unique @map("split_bill_member_id")
+  splitBillMember   SplitBillMember @relation(fields: [splitBillMemberId], references: [id], onDelete: Cascade)
+  payerUserId       String          @map("payer_user_id")
+  payer             User            @relation("SplitBillPayerUser", fields: [payerUserId], references: [id], onDelete: Cascade)
+  source_id         String          @map("source_id")
+  source_name       String          @map("source_name")
+  nominal_bayar     Float           @map("nominal_bayar")
+  nomor_referensi   String          @unique @map("nomor_referensi")
+  status_transaksi  String          @default("SUCCESS") @map("status_transaksi") // SUCCESS | FAILED | REFUNDED
+  waktu_bayar       DateTime        @default(now()) @map("waktu_bayar")
+  waktu_refund      DateTime?       @map("waktu_refund")
+
+  @@map("split_bill_payments")
+}
+
+// Tabel cellular_operators (US-15 — Operator Seluler Isi Ulang Pulsa)
+model CellularOperator {
+  id                String                   @id @default(uuid())
+  kode_operator     String                   @unique @map("kode_operator") // TELKOMSEL | XL | AXIS | INDOSAT | TRI | SMARTFREN
+  nama_operator     String                   @map("nama_operator")
+  url_logo_operator String?                  @map("url_logo_operator")
+  status_aktif      Boolean                  @default(true) @map("status_aktif")
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  prefixes          CellularOperatorPrefix[]
+  products          PulsaProduct[]
+  transactions      PulsaTransaction[]
+  dataPackages      DataPackageProduct[]
+  dataTransactions  DataPackageTransaction[]
+
+  @@map("cellular_operators")
+}
+
+// Tabel cellular_operator_prefixes (1NF Normalisasi Daftar Prefix Nomor Operator)
+model CellularOperatorPrefix {
+  id         String           @id @default(uuid())
+  operatorId String           @map("operator_id")
+  operator   CellularOperator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  prefix     String           @unique @map("prefix") // 0811, 0812, ...
+
+  @@map("cellular_operator_prefixes")
+}
+
+// Tabel pulsa_products (US-15 — Produk Nominal Pulsa Biller)
+model PulsaProduct {
+  id                String             @id @default(uuid())
+  operatorId        String             @map("operator_id")
+  operator          CellularOperator   @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  kode_produk_biller String            @unique @map("kode_produk_biller")
+  nominal_pulsa     Float              @map("nominal_pulsa")
+  harga_jual        Float              @map("harga_jual")
+  biaya_admin       Float              @default(0) @map("biaya_admin")
+  masa_berlaku_hari Int                @map("masa_berlaku_hari")
+  status_tersedia   Boolean            @default(true) @map("status_tersedia")
+  waktu_diperbarui  DateTime           @updatedAt @map("waktu_diperbarui")
+  createdAt         DateTime           @default(now())
+  transactions      PulsaTransaction[]
+
+  @@map("pulsa_products")
+}
+
+// Tabel pulsa_transactions (US-15 — Transaksi Isi Ulang Pulsa)
+model PulsaTransaction {
+  id                         String           @id @default(uuid())
+  userId                     String           @map("user_id")
+  user                       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operatorId                 String           @map("operator_id")
+  operator                   CellularOperator @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  productId                  String           @map("product_id")
+  product                    PulsaProduct     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  kode_referensi_transaksi   String           @unique @map("kode_referensi_transaksi")
+  nomor_hp_tujuan            String           @map("nomor_hp_tujuan")
+  apakah_nomor_sendiri       Boolean          @default(false) @map("apakah_nomor_sendiri")
+  source_id                  String           @default("ulet") @map("source_id")
+  source_name                String           @default("U-LET") @map("source_name")
+  nominal_pulsa              Float            @map("nominal_pulsa")
+  harga_produk               Float            @map("harga_produk")
+  biaya_admin                Float            @default(0) @map("biaya_admin")
+  total_pembayaran           Float            @map("total_pembayaran")
+  terverifikasi_pin          Boolean          @default(true) @map("terverifikasi_pin")
+  status_transaksi           String           @default("PENDING") @map("status_transaksi") // PENDING | SUCCESS | FAILED
+  status_rekonsiliasi_refund String           @default("NOT_REQUIRED") @map("status_rekonsiliasi_refund") // NOT_REQUIRED | PENDING_REFUND | REFUNDED
+  serial_number_biller       String?          @map("serial_number_biller")
+  jumlah_pengecekan_pending  Int              @default(0) @map("jumlah_pengecekan_pending")
+  waktu_transaksi            DateTime         @default(now()) @map("waktu_transaksi")
+  waktu_selesai              DateTime?        @map("waktu_selesai")
+
+  @@map("pulsa_transactions")
+}
+
+// Tabel data_package_products (US-16 — Produk Paket Data Biller)
+model DataPackageProduct {
+  id                String                   @id @default(uuid())
+  operatorId        String                   @map("operator_id")
+  operator          CellularOperator         @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  kode_produk_biller String                  @unique @map("kode_produk_biller")
+  jenis_paket       String                   @default("INTERNET") @map("jenis_paket") // INTERNET | COMBO
+  nama_paket        String                   @map("nama_paket")
+  kuota_label       String                   @map("kuota_label")
+  rincian_kuota     String                   @map("rincian_kuota")
+  masa_berlaku_hari Int                      @map("masa_berlaku_hari")
+  harga_jual        Float                    @map("harga_jual")
+  biaya_admin       Float                    @default(0) @map("biaya_admin")
+  status_tersedia   Boolean                  @default(true) @map("status_tersedia")
+  waktu_diperbarui  DateTime                 @updatedAt @map("waktu_diperbarui")
+  createdAt         DateTime                 @default(now())
+  transactions      DataPackageTransaction[]
+
+  @@map("data_package_products")
+}
+
+// Tabel data_package_transactions (US-16 — Transaksi Isi Ulang Paket Data)
+model DataPackageTransaction {
+  id                         String             @id @default(uuid())
+  userId                     String             @map("user_id")
+  user                       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operatorId                 String             @map("operator_id")
+  operator                   CellularOperator   @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  productId                  String             @map("product_id")
+  product                    DataPackageProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  kode_referensi_transaksi   String             @unique @map("kode_referensi_transaksi")
+  nomor_hp_tujuan            String             @map("nomor_hp_tujuan")
+  apakah_nomor_sendiri       Boolean            @default(false) @map("apakah_nomor_sendiri")
+  source_id                  String             @default("ulet") @map("source_id")
+  source_name                String             @default("U-LET") @map("source_name")
+  nama_paket_dibeli          String             @map("nama_paket_dibeli")
+  rincian_paket_dibeli       String             @map("rincian_paket_dibeli")
+  kuota_dibeli               String             @map("kuota_dibeli")
+  masa_berlaku_hari          Int                @map("masa_berlaku_hari")
+  harga_paket                Float              @map("harga_paket")
+  biaya_admin                Float              @default(0) @map("biaya_admin")
+  total_pembayaran           Float              @map("total_pembayaran")
+  terverifikasi_pin          Boolean            @default(true) @map("terverifikasi_pin")
+  status_transaksi           String             @default("PENDING") @map("status_transaksi") // PENDING | SUCCESS | FAILED
+  status_rekonsiliasi_refund String             @default("NOT_REQUIRED") @map("status_rekonsiliasi_refund") // NOT_REQUIRED | PENDING_REFUND | REFUNDED
+  serial_number_biller       String?            @map("serial_number_biller")
+  jumlah_pengecekan_pending  Int                @default(0) @map("jumlah_pengecekan_pending")
+  waktu_transaksi            DateTime           @default(now()) @map("waktu_transaksi")
+  waktu_selesai              DateTime?          @map("waktu_selesai")
+
+  @@map("data_package_transactions")
 }

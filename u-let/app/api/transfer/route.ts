@@ -57,7 +57,8 @@ export async function POST(request: NextRequest) {
         const result = await TransferService.inquireRecipient(
           body.destinationType,
           body.provider,
-          body.targetNumber
+          body.targetNumber,
+          body.userId
         );
         return NextResponse.json({ success: true, data: result });
       }

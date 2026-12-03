@@ -48,10 +48,22 @@ export const DEFAULT_BUDGET_CATEGORIES = [
   },
 ];
 
+// Baseline persis MU_Smart Budgeting.html untuk November 2026
+export const MU_NOV_2026_ALLOCATIONS = [
+  { nama: "Kebutuhan Pokok", alokasi: 1000000, terpakai: 720000 },
+  { nama: "Tagihan", alokasi: 600000, terpakai: 420000 },
+  { nama: "Kesehatan", alokasi: 350000, terpakai: 115000 },
+  { nama: "Perawatan Diri", alokasi: 250000, terpakai: 180000 },
+  { nama: "Transportasi", alokasi: 450000, terpakai: 310000 },
+  { nama: "Gaya Hidup & Hiburan", alokasi: 550000, terpakai: 465000 },
+  { nama: "Kewajiban Finansial", alokasi: 500000, terpakai: 290000 },
+  { nama: "Sosial & Keluarga", alokasi: 200000, terpakai: 75000 },
+  { nama: "Lainnya", alokasi: 100000, terpakai: 105000 },
+];
+
 export async function seedBudgetData() {
   console.log("Memulai seeding data Smart Budgeting...");
 
-  // 1. Seed Categories
   const categoryMap = new Map<string, string>();
   for (const cat of DEFAULT_BUDGET_CATEGORIES) {
     const record = await prisma.budgetCategory.upsert({
@@ -71,7 +83,6 @@ export async function seedBudgetData() {
   }
   console.log(`✓ ${DEFAULT_BUDGET_CATEGORIES.length} kategori anggaran tersimpan.`);
 
-  // 2. Ambil user demo untuk menghubungkan budget awal
   const demoUser = await prisma.user.findFirst({
     where: {
       OR: [{ email: "demo@ulet.id" }, { nomor_hp: "+6281291998087" }],
@@ -83,7 +94,6 @@ export async function seedBudgetData() {
     return;
   }
 
-  // 3. Buat baseline budget untuk November 2026 (sesuai Wireframe & Prototype)
   const novStartDate = new Date("2026-11-01T00:00:00Z");
   const novEndDate = new Date("2026-11-30T23:59:59Z");
 
@@ -109,20 +119,7 @@ export async function seedBudgetData() {
       },
     });
 
-    // Alokasi kategori sesuai Wireframe
-    const allocationsData = [
-      { nama: "Kebutuhan Pokok", alokasi: 1000000, terpakai: 720000 },
-      { nama: "Tagihan", alokasi: 600000, terpakai: 450000 },
-      { nama: "Kesehatan", alokasi: 300000, terpakai: 150000 },
-      { nama: "Perawatan Diri", alokasi: 250000, terpakai: 200000 },
-      { nama: "Transportasi", alokasi: 400000, terpakai: 320000 },
-      { nama: "Gaya Hidup & Hiburan", alokasi: 450000, terpakai: 300000 },
-      { nama: "Kewajiban Finansial", alokasi: 500000, terpakai: 250000 },
-      { nama: "Sosial & Keluarga", alokasi: 300000, terpakai: 180000 },
-      { nama: "Lainnya", alokasi: 200000, terpakai: 110000 },
-    ];
-
-    for (const item of allocationsData) {
+    for (const item of MU_NOV_2026_ALLOCATIONS) {
       const catId = categoryMap.get(item.nama);
       if (catId) {
         const sisa = item.alokasi - item.terpakai;
@@ -140,15 +137,15 @@ export async function seedBudgetData() {
           },
         });
 
-        // Buat alert jika mendekati atau melebihi 80%
         if (persentase >= 80) {
           await prisma.budgetInsightAndAlert.create({
             data: {
               budgetId: budget.id,
               allocationId: alloc.id,
               userId: demoUser.id,
-              ambang_batas_persen: 80,
-              jenis_insight: "THRESHOLD_80_REACHED",
+              ambang_batas_persen: persentase > 100 ? 100 : 80,
+              jenis_insight:
+                persentase > 100 ? "OVER_BUDGET_100" : "THRESHOLD_80_REACHED",
               pesan_insight: `${item.nama} telah menggunakan ${persentase.toFixed(0)}% dari anggaran.`,
               notifikasi_aktif: true,
             },
@@ -157,7 +154,7 @@ export async function seedBudgetData() {
       }
     }
 
-    console.log("✓ Rencana anggaran November 2026 tersimpan.");
+    console.log("✓ Rencana anggaran November 2026 (MU_Smart Budgeting) tersimpan.");
   }
 
   console.log("Seeding Smart Budgeting selesai dengan sukses!");

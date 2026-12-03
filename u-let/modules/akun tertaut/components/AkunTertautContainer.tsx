@@ -20,6 +20,7 @@ import { ModalKelolaAkun } from "./ModalKelolaAkun";
 import { ModalKonfirmasiCabut } from "./ModalKonfirmasiCabut";
 import { DashboardSidebar } from "@/modules/dashboard/components/DashboardSidebar";
 import { KycReminderStrip } from "@/modules/dashboard/components/KycReminderStrip";
+import { readClientSession, syncClientSession } from "@/lib/client-session";
 
 export const AkunTertautContainer: React.FC = () => {
   const router = useRouter();
@@ -61,13 +62,18 @@ export const AkunTertautContainer: React.FC = () => {
   // Muat data akun tertaut dari API
   const fetchAccountsData = async () => {
     try {
-      let savedUser = null;
-      if (typeof window !== "undefined") {
-        const raw = localStorage.getItem("u_let_user");
-        if (raw) savedUser = JSON.parse(raw);
+      const session = readClientSession();
+      if (session.nama) {
+        setUser((prev) => ({
+          id: session.userId || prev?.id || "",
+          nama: session.nama,
+          email: session.email || prev?.email || "",
+          nomorHp: session.nomorHp || prev?.nomorHp,
+          statusKyc: session.statusKyc,
+        }));
       }
 
-      const query = savedUser?.id ? `?userId=${savedUser.id}` : "";
+      const query = session.userId ? `?userId=${session.userId}` : "";
       const res = await fetch(`/api/ewallet${query}`);
       if (res.ok) {
         const json = await res.json();
@@ -75,13 +81,15 @@ export const AkunTertautContainer: React.FC = () => {
           setAccounts(json.data.accounts || []);
           setSummary(json.data.summary);
           setHiddenBalance(json.data.summary?.modePrivasiSaldo ?? false);
-          setUser({
+          const nextUser = {
             id: json.data.user.id,
             nama: json.data.user.nama,
             email: json.data.user.email,
-            nomorHp: json.data.user.nomorHp || savedUser?.nomor_hp,
-            statusKyc: json.data.user.statusKyc ?? savedUser?.status_kyc ?? false,
-          });
+            nomorHp: json.data.user.nomorHp || session.nomorHp,
+            statusKyc: json.data.user.statusKyc ?? session.statusKyc,
+          };
+          setUser(nextUser);
+          syncClientSession(nextUser);
         }
       }
     } catch (err) {

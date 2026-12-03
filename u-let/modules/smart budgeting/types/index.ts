@@ -6,6 +6,14 @@ export type BudgetCategoryStatus =
   | "Mencapai batas"
   | "Melebihi anggaran";
 
+export interface BudgetHeaderUser {
+  id: string;
+  nama: string;
+  email?: string | null;
+  statusKyc: boolean;
+  urlFotoProfil?: string | null;
+}
+
 export interface CategoryAllocationItem {
   id: string;
   categoryId: string;
@@ -17,6 +25,7 @@ export interface CategoryAllocationItem {
   sisaKategori: number;
   persentasePenggunaan: number;
   status: BudgetCategoryStatus;
+  qrisExpenseCount?: number;
 }
 
 export interface SmartInsightData {
@@ -44,6 +53,7 @@ export interface BudgetNotificationItem {
 }
 
 export interface SmartBudgetData {
+  user?: BudgetHeaderUser;
   budgetId: string | null;
   periode: BudgetPeriodType;
   periodeLabel: string;
@@ -61,6 +71,7 @@ export interface SmartBudgetData {
   notifications: BudgetNotificationItem[];
   hasData: boolean;
   isPastPeriod: boolean;
+  isSimulatedData?: boolean;
 }
 
 export interface SaveBudgetCategoryAllocationInput {

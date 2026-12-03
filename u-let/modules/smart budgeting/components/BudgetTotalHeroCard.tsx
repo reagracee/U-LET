@@ -20,7 +20,9 @@ export function BudgetTotalHeroCard({
   persentaseTerpakai,
   isOverBudget,
 }: BudgetTotalHeroCardProps) {
-  const isWarning = persentaseTerpakai >= 80 && !isOverBudget;
+  const hasUnsetBudget = totalAnggaran === 0 && totalTerpakai > 0;
+  const isWarning =
+    totalAnggaran > 0 && persentaseTerpakai >= 80 && !isOverBudget;
   const progressWidth = Math.min(100, Math.max(0, persentaseTerpakai));
 
   return (
@@ -64,7 +66,12 @@ export function BudgetTotalHeroCard({
 
         {/* Remaining & Percentage info row */}
         <div className="mt-3 flex flex-wrap items-center justify-between text-xs font-bold sm:text-sm">
-          {isOverBudget ? (
+          {hasUnsetBudget ? (
+            <div className="inline-flex items-center gap-1.5 text-[#946800]">
+              <AlertTriangle className="h-4 w-4" />
+              <span>Anggaran periode ini belum diatur (Rp0)</span>
+            </div>
+          ) : isOverBudget ? (
             <div className="inline-flex items-center gap-1.5 text-[#e75d58]">
               <AlertTriangle className="h-4 w-4" />
               <span>
@@ -81,14 +88,20 @@ export function BudgetTotalHeroCard({
 
           <div
             className={`${
-              isOverBudget
+              hasUnsetBudget
+                ? "text-[#946800]"
+                : isOverBudget
                 ? "text-[#e75d58]"
                 : isWarning
                 ? "text-[#946800]"
                 : "text-[#58736a]"
             }`}
           >
-            {isOverBudget
+            {totalAnggaran === 0 && totalTerpakai === 0
+              ? "Belum ada aktivitas transaksi"
+              : hasUnsetBudget
+              ? "Belum ada batas anggaran"
+              : isOverBudget
               ? `Penggunaan ${persentaseTerpakai}% (Melampaui)`
               : `${persentaseSisa}% tersisa (${persentaseTerpakai}% terpakai)`}
           </div>

@@ -27,8 +27,8 @@ export const FaqContainer: React.FC = () => {
   // Open Accordion Question IDs
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
 
-  // User state for header
-  const [userName, setUserName] = useState("Pengguna U-LET");
+  // User state for header (netral saat loading sebelum client session terbaca)
+  const [userName, setUserName] = useState("");
   const [isKycVerified, setIsKycVerified] = useState(false);
 
   // Load user from localStorage

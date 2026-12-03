@@ -38,7 +38,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
   const [initialBalance, setInitialBalance] = useState<number>(500000);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!activeModal || activeModal === "transfer" || activeModal === "topup" || activeModal === "qris") return null;
+  if (activeModal !== "vault" && activeModal !== "notifications") return null;
 
   // Handle Connect E-Wallet Submit
   const handleConnectWalletSubmit = async (e: React.FormEvent) => {

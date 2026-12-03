@@ -63,6 +63,7 @@ export const SUPPORTED_BANKS: BankProvider[] = [
  * Daftar E-Wallet lengkap sesuai MU 9_Transfer.html
  */
 export const SUPPORTED_EWALLETS: EwalletProvider[] = [
+  { id: "ulet", name: "U-LET", code: "U-LET" },
   { id: "gopay", name: "GoPay", code: "GoPay" },
   { id: "ovo", name: "OVO", code: "OVO" },
   { id: "dana", name: "DANA", code: "DANA" },
@@ -110,31 +111,60 @@ export class TransferService {
     return user;
   }
 
+  private static isInternalUletDestination(
+    destinationType: string,
+    provider?: string | null
+  ): boolean {
+    if (destinationType === "ULET") return true;
+    if (destinationType === "EWALLET") {
+      const normalized = (provider || "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+      return normalized === "ULET";
+    }
+    return false;
+  }
+
+  private static async findRegisteredUletUser(targetNumber: string) {
+    const cleanTarget = targetNumber.replace(/\D/g, "");
+    const coreDigits = cleanTarget.replace(/^62/, "").replace(/^0/, "");
+    return prisma.user.findFirst({
+      where: {
+        OR: [
+          { nomor_hp: targetNumber },
+          { nomor_hp: `+62${coreDigits}` },
+          { nomor_hp: `62${coreDigits}` },
+          { nomor_hp: `0${coreDigits}` },
+        ],
+      },
+    });
+  }
+
   /**
    * Inquiry Nama Penerima (Simulasi Account Inquiry)
-   * Untuk sesama U-LET, nomor telepon WAJIB sudah terdaftar di U-LET!
+   * Untuk sesama U-LET maupun E-Wallet U-LET, nomor telepon WAJIB sudah terdaftar di U-LET!
    */
   static async inquireRecipient(
     destinationType: string,
     provider: string,
-    targetNumber: string
+    targetNumber: string,
+    senderUserId?: string
   ) {
-    if (destinationType === "ULET") {
-      const cleanTarget = targetNumber.replace(/\D/g, "");
-      const found = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { nomor_hp: targetNumber },
-            { nomor_hp: `+62${cleanTarget.replace(/^62/, "").replace(/^0/, "")}` },
-            { nomor_hp: `0${cleanTarget.replace(/^62/, "")}` },
-          ],
-        },
-      });
+    if (this.isInternalUletDestination(destinationType, provider)) {
+      const found = await this.findRegisteredUletUser(targetNumber);
 
       if (!found || !found.nama) {
         throw new Error(
           "Nomor telepon tujuan belum terdaftar di U-LET. Pastikan nomor penerima sudah memiliki akun U-LET aktif."
         );
+      }
+
+      if (senderUserId && senderUserId !== "user-demo-id" && senderUserId !== "demo-user-id") {
+        if (found.id === senderUserId) {
+          throw new Error(
+            "Tidak dapat mentransfer ke nomor akun U-LET Anda sendiri."
+          );
+        }
       }
 
       return {
@@ -257,37 +287,41 @@ export class TransferService {
       throw new Error("PIN keamanan yang Anda masukkan salah. Silakan coba lagi.");
     }
 
-    // 2. Jika Antar U-LET, pastikan penerima ada di database dan bukan diri sendiri
-    let recipientUser: any = null;
-    if (validated.destinationType === "ULET") {
-      const cleanPhone = validated.targetNumber.replace(/\D/g, "");
-      recipientUser = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { nomor_hp: validated.targetNumber },
-            { nomor_hp: `+62${cleanPhone.replace(/^62/, "").replace(/^0/, "")}` },
-            { nomor_hp: `0${cleanPhone.replace(/^62/, "")}` },
-          ],
-        },
-      });
+    // 2. Jika Antar U-LET atau E-Wallet U-LET, pastikan penerima terdaftar dan bukan diri sendiri
+    const isUletTarget = this.isInternalUletDestination(
+      validated.destinationType,
+      validated.provider
+    );
+    let recipientUser: { id: string; nama: string } | null = null;
+    if (isUletTarget) {
+      const foundRecipient = await this.findRegisteredUletUser(
+        validated.targetNumber
+      );
 
-      if (!recipientUser) {
+      if (!foundRecipient) {
         throw new Error("Nomor telepon penerima belum terdaftar di U-LET.");
       }
-      if (recipientUser.id === user.id) {
-        throw new Error("Tidak dapat mentransfer ke nomor akun U-LET Anda sendiri.");
+      if (foundRecipient.id === user.id) {
+        throw new Error(
+          "Tidak dapat mentransfer ke nomor akun U-LET Anda sendiri."
+        );
       }
+      recipientUser = {
+        id: foundRecipient.id,
+        nama: foundRecipient.nama || validated.recipientName,
+      };
     }
+
+    const resolvedRecipientName = recipientUser
+      ? recipientUser.nama
+      : validated.recipientName;
 
     // 3. Generate Transaction Reference & Idempotency Key
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const randomHex = Math.random().toString(36).substring(2, 8).toUpperCase();
     const referenceNumber = `TRF-${dateStr}-${randomHex}`;
     const idempotencyKey = `IDEMP-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    const timestamp = new Date().toLocaleString("id-ID", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
+    const timestamp = new Date().toISOString();
 
     const totalAdminFee = validated.allocations.reduce(
       (sum, item) => sum + (item.adminFee || 0),
@@ -305,7 +339,7 @@ export class TransferService {
           jenis_tujuan: validated.destinationType,
           provider_tujuan: validated.provider,
           nomor_rekening_tujuan: validated.targetNumber,
-          nama_penerima: validated.recipientName,
+          nama_penerima: resolvedRecipientName,
           nominal_transfer: validated.amount,
           total_biaya_admin: totalAdminFee,
           total_debit_keseluruhan: totalDebited,
@@ -343,7 +377,7 @@ export class TransferService {
         destinationType: validated.destinationType,
         provider: validated.provider,
         targetNumber: validated.targetNumber,
-        recipientName: validated.recipientName,
+        recipientName: resolvedRecipientName,
         amount: validated.amount,
         totalAdminFee,
         totalDebited,
@@ -361,143 +395,154 @@ export class TransferService {
       };
     }
 
-    // 5. Cek kecukupan saldo pengirim sebelum debit
-    if (validated.destinationType === "ULET") {
-      let senderWallet = await prisma.uletInternalWallet.findUnique({
-        where: { userId: user.id },
-      });
-      if (!senderWallet || senderWallet.saldo_aktif < totalDebited) {
-        throw new Error("Saldo dompet U-LET Anda tidak mencukupi untuk melakukan transfer ini.");
-      }
-
-      // Debit dompet pengirim
-      await prisma.uletInternalWallet.update({
-        where: { userId: user.id },
-        data: {
-          saldo_aktif: senderWallet.saldo_aktif - totalDebited,
-        },
-      });
-
-      // Kredit dompet penerima secara riil
-      let recipientWallet = await prisma.uletInternalWallet.findUnique({
-        where: { userId: recipientUser.id },
-      });
-      if (!recipientWallet) {
-        recipientWallet = await prisma.uletInternalWallet.create({
-          data: {
-            userId: recipientUser.id,
-            saldo_aktif: validated.amount,
-          },
-        });
-      } else {
-        await prisma.uletInternalWallet.update({
-          where: { userId: recipientUser.id },
-          data: {
-            saldo_aktif: recipientWallet.saldo_aktif + validated.amount,
-          },
-        });
-      }
+    // 5-8. Transaksi atomik: validasi & debit alokasi pengirim, kredit penerima (jika U-LET), catat transaksi & riwayat
+    const totalAllocatedAmount = validated.allocations.reduce(
+      (sum, item) => sum + item.amount,
+      0
+    );
+    if (totalAllocatedAmount !== validated.amount) {
+      throw new Error(
+        "Total alokasi sumber dana harus sama persis dengan nominal transfer."
+      );
     }
 
-    // 6. Skenario Sukses: Simpan Transaksi Transfer
-    const transaction = await prisma.transferTransaction.create({
-      data: {
-        userId: user.id,
-        kode_referensi_transaksi: referenceNumber,
-        idempotency_key: idempotencyKey,
-        jenis_tujuan: validated.destinationType,
-        provider_tujuan: validated.provider,
-        nomor_rekening_tujuan: validated.targetNumber,
-        nama_penerima: validated.recipientName,
-        nominal_transfer: validated.amount,
-        total_biaya_admin: totalAdminFee,
-        total_debit_keseluruhan: totalDebited,
-        kategori_transaksi: validated.category,
-        metode_alokasi: validated.paymentMethod,
-        terverifikasi_pin: true,
-        status_transaksi: "SUCCESS",
-        catatan_transaksi: validated.notes || "Transfer berhasil",
-        waktu_selesai: new Date(),
-      },
-    });
+    const transaction = await prisma.$transaction(async (tx) => {
+      for (const item of validated.allocations) {
+        const debitAmount = item.amount + (item.adminFee || 0);
+        const isUletSource =
+          item.sourceId.toLowerCase() === "ulet" ||
+          item.sourceName.toUpperCase() === "U-LET";
 
-    // 7. Simpan rincian alokasi sumber dana & kurangi saldo DB untuk non-ULET
-    for (const item of validated.allocations) {
-      await prisma.transferSourceAllocation.create({
-        data: {
-          transferTransactionId: transaction.id,
-          userId: user.id,
-          nama_sumber: item.sourceName,
-          nominal_alokasi_pokok: item.amount,
-          biaya_admin_sumber: item.adminFee || 0,
-          total_debit_sumber: item.amount + (item.adminFee || 0),
-          status_debit: "SUCCESS",
-          nomor_referensi_provider: `DEB-${randomHex}`,
-        },
-      });
-
-      if (validated.destinationType !== "ULET") {
-        if (item.sourceId === "ulet") {
-          const internal = await prisma.uletInternalWallet.findUnique({
+        if (isUletSource) {
+          const internal = await tx.uletInternalWallet.findUnique({
             where: { userId: user.id },
           });
-          if (internal) {
-            await prisma.uletInternalWallet.update({
-              where: { userId: user.id },
-              data: {
-                saldo_aktif: Math.max(0, internal.saldo_aktif - (item.amount + item.adminFee)),
-              },
-            });
+          if (!internal || internal.saldo_aktif < debitAmount) {
+            throw new Error(
+              "Saldo dompet U-LET Anda tidak mencukupi untuk melakukan transfer ini."
+            );
           }
+          await tx.uletInternalWallet.update({
+            where: { userId: user.id },
+            data: { saldo_aktif: { decrement: debitAmount } },
+          });
         } else {
-          const provCode = item.sourceId.toUpperCase();
-          const connection = await prisma.userEwalletConnection.findFirst({
+          const connection = await tx.userEwalletConnection.findFirst({
             where: {
               userId: user.id,
-              OR: [
-                { provider: { kode_provider: provCode } },
-                { provider: { kode_provider: item.sourceId.toLowerCase() } },
-              ],
+              status_koneksi: "CONNECTED",
+              provider: {
+                OR: [
+                  { kode_provider: { equals: item.sourceId, mode: "insensitive" } },
+                  { nama_provider: { equals: item.sourceName, mode: "insensitive" } },
+                ],
+              },
             },
           });
-          if (connection && connection.saldo_terkini >= item.amount) {
-            await prisma.userEwalletConnection.update({
-              where: { id: connection.id },
-              data: {
-                saldo_terkini: connection.saldo_terkini - item.amount,
-                waktu_sinkronisasi_terakhir: new Date(),
-              },
-            });
+
+          if (!connection || connection.saldo_terkini < debitAmount) {
+            throw new Error(
+              `Saldo sumber dana ${item.sourceName} tidak mencukupi untuk melakukan transfer ini.`
+            );
           }
+
+          await tx.userEwalletConnection.update({
+            where: { id: connection.id },
+            data: {
+              saldo_terkini: { decrement: debitAmount },
+              waktu_sinkronisasi_terakhir: new Date(),
+            },
+          });
         }
       }
-    }
 
-    // 8. Catat mutasi ke DashboardRecentActivity untuk riwayat pengirim
-    await prisma.dashboardRecentActivity.create({
-      data: {
-        userId: user.id,
-        jenis_transaksi: "TRANSFER",
-        metode_atau_tujuan: `${validated.provider} - ${validated.recipientName}`,
-        nominal: validated.amount,
-        arah_arus_dana: "OUT",
-        transaction_id: transaction.id,
-      },
-    });
+      // Kredit dompet U-LET penerima secara riil (untuk Antar U-LET maupun E-Wallet tujuan U-LET)
+      if (isUletTarget && recipientUser) {
+        const recipientWallet = await tx.uletInternalWallet.findUnique({
+          where: { userId: recipientUser.id },
+        });
+        if (!recipientWallet) {
+          await tx.uletInternalWallet.create({
+            data: {
+              userId: recipientUser.id,
+              saldo_aktif: validated.amount,
+            },
+          });
+        } else {
+          await tx.uletInternalWallet.update({
+            where: { userId: recipientUser.id },
+            data: {
+              saldo_aktif: { increment: validated.amount },
+            },
+          });
+        }
+      }
 
-    // 9. Jika Antar U-LET: catat mutasi masuk untuk penerima & sinkron saldo penerima
-    if (validated.destinationType === "ULET" && recipientUser) {
-      await prisma.dashboardRecentActivity.create({
+      const createdTx = await tx.transferTransaction.create({
         data: {
-          userId: recipientUser.id,
-          jenis_transaksi: "TRANSFER_MASUK",
-          metode_atau_tujuan: `Transfer Masuk dari ${user.nama}`,
-          nominal: validated.amount,
-          arah_arus_dana: "IN",
-          transaction_id: transaction.id,
+          userId: user.id,
+          kode_referensi_transaksi: referenceNumber,
+          idempotency_key: idempotencyKey,
+          jenis_tujuan: validated.destinationType,
+          provider_tujuan: validated.provider,
+          nomor_rekening_tujuan: validated.targetNumber,
+          nama_penerima: resolvedRecipientName,
+          nominal_transfer: validated.amount,
+          total_biaya_admin: totalAdminFee,
+          total_debit_keseluruhan: totalDebited,
+          kategori_transaksi: validated.category,
+          metode_alokasi: validated.paymentMethod,
+          terverifikasi_pin: true,
+          status_transaksi: "SUCCESS",
+          catatan_transaksi: validated.notes || "Transfer berhasil",
+          waktu_selesai: new Date(),
         },
       });
 
+      for (const item of validated.allocations) {
+        await tx.transferSourceAllocation.create({
+          data: {
+            transferTransactionId: createdTx.id,
+            userId: user.id,
+            nama_sumber: item.sourceName,
+            nominal_alokasi_pokok: item.amount,
+            biaya_admin_sumber: item.adminFee || 0,
+            total_debit_sumber: item.amount + (item.adminFee || 0),
+            status_debit: "SUCCESS",
+            nomor_referensi_provider: `DEB-${randomHex}`,
+          },
+        });
+      }
+
+      await tx.dashboardRecentActivity.create({
+        data: {
+          userId: user.id,
+          jenis_transaksi: "TRANSFER",
+          metode_atau_tujuan: `${validated.provider} - ${resolvedRecipientName}`,
+          nominal: validated.amount,
+          arah_arus_dana: "OUT",
+          transaction_id: createdTx.id,
+        },
+      });
+
+      if (isUletTarget && recipientUser) {
+        await tx.dashboardRecentActivity.create({
+          data: {
+            userId: recipientUser.id,
+            jenis_transaksi: "TRANSFER_MASUK",
+            metode_atau_tujuan: `Transfer Masuk dari ${user.nama}`,
+            nominal: validated.amount,
+            arah_arus_dana: "IN",
+            transaction_id: createdTx.id,
+          },
+        });
+      }
+
+      return createdTx;
+    });
+
+    // 9. Sinkron saldo penerima & pengirim
+    if (isUletTarget && recipientUser) {
       await DashboardService.syncBalance(recipientUser.id);
     }
 
@@ -512,7 +557,7 @@ export class TransferService {
       destinationType: validated.destinationType,
       provider: validated.provider,
       targetNumber: validated.targetNumber,
-      recipientName: validated.recipientName,
+      recipientName: resolvedRecipientName,
       amount: validated.amount,
       totalAdminFee,
       totalDebited,

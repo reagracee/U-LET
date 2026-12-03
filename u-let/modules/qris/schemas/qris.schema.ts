@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { QRIS_CATEGORIES } from "../types";
+import { QRIS_CATEGORIES, QrisCategoryType } from "../types";
 
 export const qrisAllocationItemSchema = z.object({
   connectionId: z.string().nullable().optional(),
@@ -11,6 +11,7 @@ export const qrisAllocationItemSchema = z.object({
 
 export const executeQrisPaymentSchema = z
   .object({
+    userId: z.string().optional(),
     merchantName: z.string().min(1, "Nama merchant tidak boleh kosong"),
     nmid: z.string().min(1, "NMID merchant tidak boleh kosong"),
     acquirer: z.string().optional().default("QRIS National"),
@@ -20,7 +21,7 @@ export const executeQrisPaymentSchema = z
     totalBayarAkhir: z.number().min(1, "Total bayar akhir harus lebih dari 0"),
     modeAlokasi: z.enum(["SMART_AUTO_SPLIT", "CUSTOM_MANUAL"]),
     kategoriTransaksi: z.string().refine(
-      (val) => QRIS_CATEGORIES.includes(val as any),
+      (val) => QRIS_CATEGORIES.includes(val as QrisCategoryType),
       "Kategori transaksi wajib dipilih dari daftar yang valid"
     ),
     metodePemindaian: z
@@ -38,12 +39,10 @@ export const executeQrisPaymentSchema = z
   })
   .refine(
     (data) => {
-      // Sum of non-zero allocations must equal totalBayarAkhir
       const totalAllocated = data.allocations.reduce(
         (sum, item) => sum + item.nominalAlokasi,
         0
       );
-      // Allow minor floating point difference (< 1 rupiah)
       return Math.abs(totalAllocated - data.totalBayarAkhir) < 1;
     },
     {

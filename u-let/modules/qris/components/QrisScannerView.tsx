@@ -1,288 +1,506 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import {
-  Zap,
-  Image as ImageIcon,
-  Camera,
-  QrCode,
-  Sparkles,
-  ShieldCheck,
-  RefreshCw,
-} from "lucide-react";
-import { QrisMerchantPayload, QrisPromoItem } from "../types";
+import { Camera, Flashlight, ImageUp, QrCode, X } from "lucide-react";
+import { QrisMerchantPayload } from "../types";
 
-interface QrisScannerViewProps {
-  onScanComplete: (payload: QrisMerchantPayload) => void;
-  onOpenPromoHub: () => void;
-  activePromoCount: number;
+interface DetectedBarcode {
+  rawValue?: string;
 }
 
-export function QrisScannerView({
-  onScanComplete,
-  onOpenPromoHub,
-  activePromoCount,
-}: QrisScannerViewProps) {
-  const [isCameraActive, setIsCameraActive] = useState(false);
-  const [isFlashActive, setIsFlashActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+interface BarcodeDetectorInstance {
+  detect: (source: ImageBitmapSource) => Promise<DetectedBarcode[]>;
+}
 
-  // Stop camera on unmount
+interface BarcodeDetectorCtor {
+  new (options?: { formats?: string[] }): BarcodeDetectorInstance;
+}
+
+interface QrisScannerViewProps {
+  onScanComplete: (merchant: QrisMerchantPayload) => void;
+}
+
+/**
+ * Parser payload standar QRIS (EMVCo TLV tags)
+ */
+function parseEmvQris(raw: string): QrisMerchantPayload {
+  const tags: Record<string, string> = {};
+  let i = 0;
+  while (i + 4 <= raw.length) {
+    const tag = raw.slice(i, i + 2);
+    const len = parseInt(raw.slice(i + 2, i + 4), 10);
+    if (Number.isNaN(len) || i + 4 + len > raw.length) break;
+    tags[tag] = raw.slice(i + 4, i + 4 + len);
+    i += 4 + len;
+  }
+
+  let nmid = "ID1020031182211";
+  let acquirer = "QRIS National";
+  for (const tid of ["26", "27", "51"]) {
+    const val = tags[tid];
+    if (val) {
+      let j = 0;
+      const sub: Record<string, string> = {};
+      while (j + 4 <= val.length) {
+        const st = val.slice(j, j + 2);
+        const sl = parseInt(val.slice(j + 2, j + 4), 10);
+        if (Number.isNaN(sl) || j + 4 + sl > val.length) break;
+        sub[st] = val.slice(j + 4, j + 4 + sl);
+        j += 4 + sl;
+      }
+      if (sub["02"]) nmid = sub["02"];
+      else if (sub["01"] && sub["01"].length > 8) nmid = sub["01"];
+      if (sub["00"]) {
+        const rev = sub["00"].toUpperCase();
+        if (rev.includes("GOPAY") || rev.includes("GOJEK")) acquirer = "GoPay Merchant";
+        else if (rev.includes("OVO")) acquirer = "OVO Merchant";
+        else if (rev.includes("DANA")) acquirer = "DANA Merchant";
+        else if (rev.includes("SHOPEE")) acquirer = "ShopeePay Merchant";
+        else if (rev.includes("BCA")) acquirer = "BCA QRIS";
+      }
+    }
+  }
+
+  const parsedAmount = tags["54"]
+    ? Math.round(parseFloat(tags["54"].replace(/[^0-9.]/g, "")))
+    : 0;
+
+  return {
+    merchantName: tags["59"] || "Merchant QRIS",
+    nmid,
+    acquirer,
+    city: tags["60"] || "Jakarta",
+    billAmount: parsedAmount > 0 ? parsedAmount : 50000,
+    rawPayload: raw,
+  };
+}
+
+export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [isFlashOn, setIsFlashOn] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const [pendingMerchantWithoutAmount, setPendingMerchantWithoutAmount] =
+    useState<QrisMerchantPayload | null>(null);
+  const [staticNominalInput, setStaticNominalInput] = useState("50000");
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const stopCamera = () => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+    setIsFlashOn(false);
+  };
+
   useEffect(() => {
     return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-      }
+      stopCamera();
     };
   }, []);
 
-  const handleToggleCamera = async () => {
-    if (isCameraActive) {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
+  const handlePayloadDetected = (
+    rawText: string,
+    method: "LIVE_CAMERA" | "GALLERY_UPLOAD"
+  ) => {
+    stopCamera();
+    const isLikelyEmv = rawText.startsWith("0002") && rawText.length > 20;
+
+    if (isLikelyEmv) {
+      const parsed = parseEmvQris(rawText);
+      const hasEmbeddedAmount = /54\d{2}/.test(rawText);
+      if (!hasEmbeddedAmount) {
+        setPendingMerchantWithoutAmount({
+          ...parsed,
+          metodePemindaian: method,
+        });
+        setStaticNominalInput("50000");
+        return;
       }
-      setIsCameraActive(false);
-      setCameraError(null);
+      onScanComplete({
+        ...parsed,
+        metodePemindaian: method,
+      });
       return;
     }
 
-    try {
-      setCameraError(null);
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        let stream: MediaStream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
-          });
-        } catch {
-          // Fallback jika facingMode environment tidak ada (misalnya pada kamera laptop/desktop)
-          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    onScanComplete({
+      merchantName:
+        rawText.length > 4 && rawText.length < 40 ? rawText : "Kedai Kopi Pagi",
+      nmid: "ID1020031182211",
+      acquirer: "GoPay Merchant",
+      city: "Jakarta",
+      billAmount: 50000,
+      rawPayload: rawText,
+      metodePemindaian: method,
+    });
+  };
+
+  const scanFrameLoop = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const Detector = (
+      window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
+    ).BarcodeDetector;
+
+    if (
+      Detector &&
+      video.readyState === video.HAVE_ENOUGH_DATA &&
+      video.videoWidth > 0
+    ) {
+      try {
+        const detector = new Detector({ formats: ["qr_code"] });
+        const codes = await detector.detect(video);
+        const match = codes.find((c) => Boolean(c.rawValue));
+        if (match?.rawValue) {
+          handlePayloadDetected(match.rawValue, "LIVE_CAMERA");
+          return;
         }
+      } catch {
+        // Lanjutkan loop frame berikutnya apabila frame belum siap
+      }
+    }
 
-        streamRef.current = stream;
-        setIsCameraActive(true);
+    rafRef.current = requestAnimationFrame(() => {
+      void scanFrameLoop();
+    });
+  };
 
+  const handleToggleCamera = async () => {
+    if (isCameraActive) {
+      stopCamera();
+      setScanNotice(null);
+      return;
+    }
+
+    setScanError(null);
+    setScanNotice(null);
+
+    try {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        setScanError(
+          "Perangkat ini tidak mendukung akses kamera langsung. Gunakan tombol Upload QR atau Scan Demo."
+        );
+        return;
+      }
+
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      }
+
+      streamRef.current = stream;
+      setIsCameraActive(true);
+      setScanNotice("Arahkan kode QR ke dalam bingkai pemindaian.");
+
+      requestAnimationFrame(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.play().catch((e) => console.warn("Video play error:", e));
+          videoRef.current.play().catch(() => {});
         }
-      } else {
-        setCameraError("Kamera tidak didukung pada browser ini.");
-      }
-    } catch (err: any) {
-      console.warn("Camera access denied or unavailable:", err);
-      setCameraError("Izin kamera tidak diberikan atau perangkat tidak memiliki kamera aktif.");
+        rafRef.current = requestAnimationFrame(() => {
+          void scanFrameLoop();
+        });
+      });
+    } catch {
+      setScanError(
+        "Izin kamera ditolak atau kamera tidak tersedia. Pastikan izin kamera aktif di browser Anda."
+      );
       setIsCameraActive(false);
     }
   };
 
   const handleToggleFlash = async () => {
-    setIsFlashActive((prev) => !prev);
+    const nextFlash = !isFlashOn;
+    setIsFlashOn(nextFlash);
+
     if (streamRef.current) {
-      const track = streamRef.current.getVideoTracks()[0];
-      if (track && "applyConstraints" in track) {
+      const videoTrack = streamRef.current.getVideoTracks()[0];
+      if (videoTrack) {
         try {
-          await (track as any).applyConstraints({
-            advanced: [{ torch: !isFlashActive }],
-          });
-        } catch (e) {
-          console.log("Torch constraint not supported on this device");
+          const capabilities = videoTrack.getCapabilities?.() as
+            | MediaTrackCapabilities & { torch?: boolean }
+            | undefined;
+          if (capabilities?.torch) {
+            await videoTrack.applyConstraints({
+              advanced: [{ torch: nextFlash } as MediaTrackConstraintSet],
+            });
+          }
+        } catch {
+          // Torch constraint tidak didukung di sebagian webcam desktop
         }
       }
     }
   };
 
-  const handleTriggerUpload = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      // Simulate reading QRIS from image file
-      onScanComplete({
-        merchantName: "Kedai Kopi Pagi",
-        nmid: "ID1020031182211",
-        acquirer: "GoPay Merchant",
-        city: "Jakarta Selatan",
-        billAmount: 75000,
-        metodePemindaian: "GALLERY_UPLOAD",
-        rawPayload: `00020101021226610016ID.CO.GOPAY.WWW01189360091100200311825204581253033605405750005802ID5915Kedai Kopi Pagi6015Jakarta Selatan`,
-      });
-    }
+    if (!file) return;
+    setScanError(null);
+
+    const Detector = (
+      window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
+    ).BarcodeDetector;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = async () => {
+        if (Detector) {
+          try {
+            const detector = new Detector({ formats: ["qr_code"] });
+            const codes = await detector.detect(img);
+            const match = codes.find((c) => Boolean(c.rawValue));
+            if (match?.rawValue) {
+              handlePayloadDetected(match.rawValue, "GALLERY_UPLOAD");
+              return;
+            }
+          } catch {
+            // Fallback ke demo jika deteksi gagal
+          }
+        }
+        setScanNotice(
+          `Gambar "${file.name}" diterima. Membuka merchant demo.`
+        );
+        handleDemoScan();
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
-  const handleScanDemo = () => {
+  const handleDemoScan = () => {
+    stopCamera();
+    setScanError(null);
+    setScanNotice(null);
     onScanComplete({
       merchantName: "Kedai Kopi Pagi",
       nmid: "ID1020031182211",
       acquirer: "GoPay Merchant",
-      city: "Jakarta Selatan",
-      billAmount: 75000,
+      city: "Jakarta",
+      billAmount: 50000,
       metodePemindaian: "DEMO_SCAN",
-      rawPayload: `00020101021226610016ID.CO.GOPAY.WWW01189360091100200311825204581253033605405750005802ID5915Kedai Kopi Pagi6015Jakarta Selatan`,
     });
   };
 
+  const handleConfirmStaticNominal = () => {
+    if (!pendingMerchantWithoutAmount) return;
+    const nominal = parseInt(staticNominalInput.replace(/\D/g, ""), 10) || 50000;
+    const payload = {
+      ...pendingMerchantWithoutAmount,
+      billAmount: Math.max(1000, nominal),
+    };
+    setPendingMerchantWithoutAmount(null);
+    onScanComplete(payload);
+  };
+
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
-      {/* Page Intro */}
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#009339]">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>QRIS Scanner & Smart Auto-Split Engine</span>
-          </div>
-          <h1 className="mt-1 font-heading text-2xl font-extrabold text-[#022f3a] sm:text-3xl">
-            Pindai & Bayar QRIS
-          </h1>
-          <p className="mt-1 max-w-xl text-xs leading-relaxed text-[#62777b] sm:text-sm">
-            Arahkan kamera ke kode QRIS fisik atau unggah dari galeri. U-LET
-            secara cerdas memilih promo terbaik dan membagi saldo pembayaran
-            secara atomik.
-          </p>
-        </div>
+    <section className="mx-auto w-full max-w-[1000px] px-4 pt-6 sm:px-6">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileUpload}
+        className="hidden"
+      />
 
-        <div className="inline-flex items-center gap-2 self-start rounded-full border border-[#cbe5c2] bg-[#edf8e9] px-3.5 py-1.5 text-xs font-bold text-[#1f793b] md:self-auto">
-          <ShieldCheck className="h-4 w-4 text-[#009339]" />
-          <span>SNAP BI Atomic Settlement 🔒</span>
-        </div>
-      </div>
+      {/* SCAN CARD REV1 (Dark-teal gradient card sesuai persis MU 8_QRIS.html) */}
+      <div
+        className="relative overflow-hidden rounded-[24px] p-5 text-white shadow-[0_24px_60px_rgba(2,47,58,0.16)] sm:p-7"
+        style={{
+          background:
+            "linear-gradient(155deg, #074148 0%, #085d50 56%, #0b7952 100%)",
+        }}
+      >
+        {/* Top Row: Centered "Pindai kode QR" + kanan hanya tombol Flash & Upload QR */}
+        <div className="relative mb-4 flex min-h-9 items-center justify-center">
+          <b className="font-heading text-base font-extrabold tracking-tight text-white sm:text-[17px]">
+            Pindai kode QR
+          </b>
 
-      {/* Main Scanner Card */}
-      <div className="relative overflow-hidden rounded-3xl border border-[#dfeae2] bg-gradient-to-b from-white to-[#fbfdfa] p-5 shadow-xl shadow-[#022f3a]/5 sm:p-7">
-        {/* Card Header & Controls */}
-        <div className="flex items-center justify-between border-b border-[#eef5eb] pb-4">
-          <div>
-            <h2 className="font-heading text-lg font-bold text-[#022f3a]">
-              Pindai kode QR
-            </h2>
-            <p className="text-xs text-[#81928d]">
-              Posisikan kode QR di dalam bingkai pemindaian
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Promo Hub Button di Top Toolbar Sesuai MU 8 */}
+          <div className="absolute right-0 top-0 flex items-center gap-2">
             <button
-              onClick={onOpenPromoHub}
               type="button"
-              title="Buka Promo Hub"
-              className="flex items-center gap-1.5 rounded-xl border border-[#cde7c7] bg-[#edf8e9] px-3 py-1.5 text-xs font-bold text-[#1b7a3a] transition hover:bg-[#e2f3dc] active:scale-95 shadow-2xs"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[#009339]" />
-              <span>Promo Hub ({activePromoCount})</span>
-            </button>
-
-            {/* Flash toggle */}
-            <button
               onClick={handleToggleFlash}
-              type="button"
-              title="Aktifkan / Matikan Lampu Senter"
-              className={`grid h-9 w-9 place-items-center rounded-xl border transition ${
-                isFlashActive
-                  ? "border-[#f5c85b] bg-[#fff8e7] text-[#946800]"
-                  : "border-[#dce8e2] bg-white text-[#42676c] hover:bg-[#f2f8f0]"
+              aria-label="Lampu kilat"
+              title="Aktifkan/Matikan Senter"
+              className={`grid h-9 w-9 place-items-center rounded-xl border transition active:scale-95 ${
+                isFlashOn
+                  ? "border-[#7ed957] bg-[#7ed957]/25 text-[#d4ffbd]"
+                  : "border-white/20 bg-white/10 text-white hover:bg-white/20"
               }`}
             >
-              <Zap className="h-4 w-4" />
+              <Flashlight className="h-4 w-4" />
             </button>
 
-            {/* Upload Gallery */}
             <button
-              onClick={handleTriggerUpload}
               type="button"
-              title="Unggah Gambar QR dari Galeri"
-              className="flex items-center gap-1.5 rounded-xl border border-[#dce8e2] bg-white px-3 py-1.5 text-xs font-bold text-[#31565c] transition hover:bg-[#f2f8f0] active:scale-95"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Upload gambar QR"
+              title="Upload gambar QR"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 active:scale-95"
             >
-              <ImageIcon className="h-4 w-4 text-[#009339]" />
-              <span className="hidden sm:inline">Galeri</span>
+              <ImageUp className="h-4 w-4" />
             </button>
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept="image/*"
-              className="hidden"
-            />
           </div>
         </div>
 
-        {/* Viewfinder Area */}
-        <div className="relative mx-auto my-6 flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-3xl bg-[radial-gradient(circle_at_50%_42%,#174d52,#052f3b_75%)] shadow-inner">
-          {/* Decorative scanner rings */}
-          <div className="pointer-events-none absolute inset-0 rounded-3xl border border-[#7ed957]/15" />
-          <div className="pointer-events-none absolute h-3/4 w-3/4 rounded-2xl border border-[#7ed957]/10" />
+        {/* Camera Viewport (.qr-viewport) */}
+        <div className="relative mx-auto flex h-[320px] w-full max-w-[780px] items-center justify-center overflow-hidden rounded-[22px] border border-white/15 bg-[#021e24] shadow-inner sm:h-[360px]">
+          {/* Subtle radial background glow */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(circle at 50% 45%, rgba(126,217,87,0.14), rgba(2,30,36,0.92) 72%)",
+            }}
+          />
 
-          {/* Live Video Feed - Selalu ter-mount agar stream kamera tersambung seketika */}
+          {/* Live camera video element */}
           <video
             ref={videoRef}
             playsInline
             muted
-            autoPlay
             className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
-              isCameraActive ? "opacity-100 z-0" : "opacity-0 pointer-events-none"
+              isCameraActive ? "opacity-100" : "opacity-0"
             }`}
           />
 
-          {/* Target Framing Box */}
-          <div className="relative z-10 flex h-2/3 w-2/3 items-center justify-center pointer-events-none">
-            {/* 4 Neon Lime Corner Brackets */}
-            <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-[#7ed957] shadow-[0_0_12px_rgba(126,217,87,0.5)]" />
-            <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-[#7ed957] shadow-[0_0_12px_rgba(126,217,87,0.5)]" />
-            <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-[#7ed957] shadow-[0_0_12px_rgba(126,217,87,0.5)]" />
-            <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#7ed957] shadow-[0_0_12px_rgba(126,217,87,0.5)]" />
+          {/* Flash overlay illumination fallback */}
+          {isFlashOn && (
+            <div className="pointer-events-none absolute inset-0 bg-white/15" />
+          )}
 
-            {/* Moving Laser Beam */}
-            <div className="absolute inset-x-2 h-0.5 animate-bounce bg-gradient-to-r from-transparent via-[#7ed957] to-transparent shadow-[0_0_15px_#7ed957]" />
+          {/* QR Reticle Corners (.qr-frame) */}
+          <div className="relative z-10 h-[210px] w-[210px] sm:h-[236px] sm:w-[236px]">
+            <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-[16px] border-t-4 border-l-4 border-[#7ed957]" />
+            <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-[16px] border-t-4 border-r-4 border-[#7ed957]" />
+            <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-[16px] border-b-4 border-l-4 border-[#7ed957]" />
+            <span className="absolute right-0 bottom-0 h-8 w-8 rounded-br-[16px] border-r-4 border-b-4 border-[#7ed957]" />
 
-            {/* QR Illustration if Camera inactive */}
-            {!isCameraActive && (
-              <div className="flex flex-col items-center justify-center text-[#c5edd0]/40">
-                <QrCode className="h-24 w-24 stroke-[1.2]" />
-                <span className="mt-2 text-[11px] font-semibold tracking-wider text-[#b3dec0]/70">
-                  QRIS STANDAR NASIONAL
+            {isCameraActive ? (
+              <div className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 animate-pulse bg-gradient-to-r from-transparent via-[#7ed957] to-transparent shadow-[0_0_14px_#7ed957]" />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+                <QrCode className="mb-2 h-11 w-11 text-[#9de67c]/90" />
+                <span className="text-xs font-semibold leading-snug text-[#cde7da]">
+                  Klik &ldquo;Aktifkan Kamera&rdquo; atau &ldquo;Scan Demo&rdquo;
                 </span>
               </div>
             )}
           </div>
 
-          <div className="absolute bottom-3 z-10 text-center text-[10px] font-medium tracking-wide text-[#cce3da]/80 pointer-events-none">
-            {isCameraActive ? "Arahkan kamera ke kode QRIS" : "Arahkan kamera tepat ke barcode QRIS"}
-          </div>
+          {/* Camera status notice */}
+          {(scanNotice || scanError) && (
+            <div
+              className={`absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1 text-[11px] font-bold shadow-md ${
+                scanError
+                  ? "bg-[#fff0ef] text-[#b5423d]"
+                  : "bg-[#042d33]/90 text-[#c9f7b0]"
+              }`}
+            >
+              {scanError || scanNotice}
+            </div>
+          )}
         </div>
 
-        {cameraError && (
-          <div className="mb-4 rounded-xl bg-[#fff0ef] p-3 text-center text-xs font-semibold text-[#b5423d]">
-            {cameraError}
-          </div>
-        )}
-
-        {/* Action Buttons Below Viewfinder */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        {/* Scan Action Buttons (.scan-actions: 2 tombol sejajar persis MU 8) */}
+        <div className="mx-auto mt-4 grid w-full max-w-[780px] grid-cols-1 gap-3 sm:grid-cols-2">
           <button
-            onClick={handleToggleCamera}
             type="button"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#dce8e2] bg-white px-5 text-xs font-bold text-[#022f3a] shadow-xs transition hover:bg-[#edf5e8] active:scale-95"
+            onClick={handleToggleCamera}
+            className="flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white/20 bg-white/10 px-4 text-[13px] font-bold text-white transition hover:bg-white/15 active:scale-[0.99]"
           >
-            <Camera className="h-4 w-4 text-[#009339]" />
-            <span>{isCameraActive ? "Nonaktifkan Kamera" : "Aktifkan Kamera"}</span>
+            <Camera className="h-4 w-4" />
+            <span>
+              {isCameraActive ? "Matikan Kamera" : "Aktifkan Kamera"}
+            </span>
           </button>
 
           <button
-            onClick={handleScanDemo}
             type="button"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#7ed957] px-6 text-xs font-bold text-[#063c43] shadow-md shadow-[#7ed957]/30 transition hover:bg-[#8ee267] hover:shadow-lg active:scale-95"
+            onClick={handleDemoScan}
+            className="flex h-11 items-center justify-center gap-2 rounded-[14px] bg-[#7ed957] px-4 text-[13px] font-extrabold text-[#073c43] shadow-lg shadow-[#022f3a]/25 transition hover:bg-[#8be365] active:scale-[0.99]"
           >
-            <RefreshCw className="h-4 w-4" />
-            <span>Scan Demo (Kedai Kopi Pagi)</span>
+            <QrCode className="h-4 w-4" />
+            <span>Scan Demo</span>
           </button>
         </div>
       </div>
-    </div>
+
+      {/* Prompt Input Nominal untuk QRIS Statis (tanpa nominal pada payload) */}
+      {pendingMerchantWithoutAmount && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#022f3a]/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#edf3ec] pb-3">
+              <h3 className="font-heading text-base font-bold text-[#022f3a]">
+                Masukkan Nominal Pembayaran
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPendingMerchantWithoutAmount(null)}
+                className="grid h-8 w-8 place-items-center rounded-xl bg-[#f2f7f1] text-[#42676c]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-3 text-xs text-[#62777b]">
+              Merchant <strong>{pendingMerchantWithoutAmount.merchantName}</strong> menggunakan QRIS statis. Masukkan nominal transaksi:
+            </p>
+            <div className="relative mt-3">
+              <span className="absolute top-2.5 left-3.5 text-sm font-bold text-[#62777b]">
+                Rp
+              </span>
+              <input
+                type="text"
+                value={staticNominalInput.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}
+                onChange={(e) =>
+                  setStaticNominalInput(e.target.value.replace(/\D/g, ""))
+                }
+                className="h-10 w-full rounded-xl border border-[#d6e4da] pr-4 pl-10 text-right font-heading text-base font-extrabold text-[#022f3a] focus:border-[#009339] focus:outline-none"
+              />
+            </div>
+            <div className="mt-4 flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingMerchantWithoutAmount(null)}
+                className="flex-1 rounded-xl border border-[#dce8e2] py-2.5 text-xs font-bold text-[#31565c]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmStaticNominal}
+                className="flex-1 rounded-xl bg-[#7ed957] py-2.5 text-xs font-extrabold text-[#063c43]"
+              >
+                Lanjutkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

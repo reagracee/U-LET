@@ -35,8 +35,8 @@ export const TopupContainer: React.FC<TopupContainerProps> = ({
 
   // User & Data State
   const [userId, setUserId] = useState<string>("user-demo-id");
-  const [userPhone, setUserPhone] = useState<string>("+62 812 9199 8087");
-  const [currentBalance, setCurrentBalance] = useState<number>(350000);
+  const [userPhone, setUserPhone] = useState<string>("");
+  const [currentBalance, setCurrentBalance] = useState<number>(0);
   const [sources, setSources] = useState<TopupSourceItem[]>([]);
 
   // Form State
@@ -76,6 +76,9 @@ export const TopupContainer: React.FC<TopupContainerProps> = ({
         try {
           const parsed = JSON.parse(saved);
           if (parsed.id) uid = parsed.id;
+          if (parsed.nomor_hp || parsed.nomorHp) {
+            setUserPhone(parsed.nomor_hp || parsed.nomorHp);
+          }
         } catch (e) {
           console.warn("Gagal parsing u_let_user:", e);
         }

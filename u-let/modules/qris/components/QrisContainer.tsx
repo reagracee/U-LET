@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { QrisSidebar } from "./QrisSidebar";
 import { QrisHeader } from "./QrisHeader";
 import { QrisScannerView } from "./QrisScannerView";
-import { QrisPromoHubModal } from "./QrisPromoHubModal";
 import { QrisPaymentModal } from "./QrisPaymentModal";
 import {
+  QrisBudgetSnapshot,
   QrisFundingSource,
+  QrisHeaderUser,
   QrisMerchantPayload,
   QrisPromoItem,
 } from "../types";
@@ -14,90 +16,104 @@ import {
 export function QrisContainer() {
   const [fundingSources, setFundingSources] = useState<QrisFundingSource[]>([]);
   const [promos, setPromos] = useState<QrisPromoItem[]>([]);
-  const [activeMerchant, setActiveMerchant] =
+  const [budgetSnapshot, setBudgetSnapshot] =
+    useState<QrisBudgetSnapshot | null>(null);
+  const [user, setUser] = useState<QrisHeaderUser | null>(null);
+
+  const [scannedMerchant, setScannedMerchant] =
     useState<QrisMerchantPayload | null>(null);
-
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  const [isPromoHubOpen, setIsPromoHubOpen] = useState(false);
-  const [isLoadingData, setIsLoadingData] = useState(true);
-  const [userName, setUserName] = useState<string>("Pengguna U-LET");
 
-  // Fetch funding sources and active promos on mount
-  const loadQrisData = async () => {
+  const fetchQrisData = useCallback(async () => {
     try {
-      setIsLoadingData(true);
+      let storedUserId = "";
+      let storedName = "";
+      let storedKyc = false;
+      let storedAvatar: string | null = null;
+
       if (typeof window !== "undefined") {
-        const saved = localStorage.getItem("u_let_user");
-        if (saved) {
+        const storedUser = localStorage.getItem("u_let_user");
+        if (storedUser) {
           try {
-            const parsed = JSON.parse(saved);
-            if (parsed.nama) setUserName(parsed.nama);
-          } catch (e) {
-            console.warn("Gagal parse u_let_user:", e);
-          }
+            const parsed = JSON.parse(storedUser);
+            if (parsed.id) storedUserId = parsed.id;
+            if (parsed.nama) storedName = parsed.nama;
+            storedKyc = Boolean(parsed.status_kyc);
+          } catch {}
         }
+        storedAvatar = localStorage.getItem("u_let_avatar");
       }
-      const res = await fetch("/api/qris");
+
+      if (storedName) {
+        setUser((prev) => ({
+          id: storedUserId || prev?.id || "",
+          nama: storedName,
+          statusKyc: storedKyc,
+          urlFotoProfil: prev?.urlFotoProfil || storedAvatar,
+        }));
+      }
+
+      const query = storedUserId
+        ? `?userId=${encodeURIComponent(storedUserId)}`
+        : "";
+      const res = await fetch(`/api/qris${query}`);
       const json = await res.json();
-      if (json.success) {
+      if (json.success && json.data) {
         setFundingSources(json.data.fundingSources || []);
         setPromos(json.data.promos || []);
+        setBudgetSnapshot(json.data.budgetSnapshot || null);
+
+        if (json.data.user) {
+          setUser({
+            id: json.data.user.id,
+            nama: json.data.user.nama || storedName || "Pengguna U-LET",
+            email: json.data.user.email,
+            statusKyc: Boolean(json.data.user.statusKyc),
+            urlFotoProfil:
+              json.data.user.urlFotoProfil || storedAvatar || null,
+          });
+        }
       }
     } catch (err) {
       console.error("Gagal memuat data QRIS:", err);
-    } finally {
-      setIsLoadingData(false);
     }
-  };
-
-  useEffect(() => {
-    loadQrisData();
   }, []);
 
-  // When a QR is scanned (Demo or file or camera)
-  const handleScanComplete = (payload: QrisMerchantPayload) => {
-    setActiveMerchant(payload);
-    setIsPaymentModalOpen(true);
-  };
+  useEffect(() => {
+    fetchQrisData();
+  }, [fetchQrisData]);
 
-  const handleClosePaymentModal = () => {
-    setIsPaymentModalOpen(false);
-    setActiveMerchant(null);
+  const handleScanComplete = (merchant: QrisMerchantPayload) => {
+    setScannedMerchant(merchant);
+    setIsPaymentModalOpen(true);
   };
 
   return (
     <div className="min-h-screen bg-[#eff6ed] text-[#022f3a]">
-      {/* HEADER QRIS */}
-      <QrisHeader userName={userName} />
+      {/* SIDEBAR U-LET (Desktop) */}
+      <QrisSidebar />
 
-      {/* CONTENT AREA: SCANNER */}
-      <main className="pb-16">
-        <QrisScannerView
-          onScanComplete={handleScanComplete}
-          onOpenPromoHub={() => setIsPromoHubOpen(true)}
-          activePromoCount={promos.length}
-        />
-      </main>
+      {/* MAIN AREA */}
+      <div className="min-h-screen md:ml-[238px]">
+        {/* HEADER QRIS */}
+        <QrisHeader user={user} />
 
-      {/* MODAL 1: PROMO HUB */}
-      <QrisPromoHubModal
-        isOpen={isPromoHubOpen}
-        onClose={() => setIsPromoHubOpen(false)}
-        promos={promos}
-      />
+        {/* SCANNER VIEW */}
+        <main className="pb-16">
+          <QrisScannerView onScanComplete={handleScanComplete} />
+        </main>
+      </div>
 
-      {/* MODAL 2: PEMBAYARAN QRIS MULTI-STEP */}
+      {/* MODAL PEMBAYARAN QRIS (Step 1..4) — Promo Hub hanya ada di atas Smart Recommendation */}
       <QrisPaymentModal
         isOpen={isPaymentModalOpen}
-        merchant={activeMerchant}
+        userId={user?.id}
+        merchant={scannedMerchant}
         fundingSources={fundingSources}
         activePromos={promos}
-        onClose={handleClosePaymentModal}
-        onOpenPromoHub={() => setIsPromoHubOpen(true)}
-        onSuccess={() => {
-          // Refresh sources in background to sync deducted balances
-          loadQrisData();
-        }}
+        budgetSnapshot={budgetSnapshot}
+        onClose={() => setIsPaymentModalOpen(false)}
+        onSuccess={fetchQrisData}
       />
     </div>
   );
