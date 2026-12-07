@@ -104,22 +104,22 @@ export const SplitBillManageAndHistory: React.FC<
         </span>
       </div>
 
-      {/* Sticky Tabs */}
-      <div className="sticky top-0 z-10 bg-white pt-1 pb-2">
+      {/* Sticky Tabs matching MU 14 */}
+      <div className="sticky top-[-20px] z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-2.5 pb-2.5 bg-white/95 backdrop-blur-md border-b border-[#e7eee7] shadow-[0_5px_12px_rgba(2,47,58,0.035)]">
         <div
           role="tablist"
           aria-label="Jenis Split Bill"
-          className="grid grid-cols-2 p-1 rounded-2xl bg-[#f1f6f2] border border-[#e0ebe3] gap-1"
+          className="grid grid-cols-2 p-1 rounded-xl bg-[#f1f6f2] gap-1.5"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "created"}
             onClick={() => onChangeTab("created")}
-            className={`py-2.5 px-3 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+            className={`min-h-[40px] px-2 rounded-[9px] text-[11px] font-bold transition-all cursor-pointer ${
               activeTab === "created"
-                ? "bg-[#009339] text-white shadow-xs"
-                : "text-[#4c696d] hover:text-[#022f3a]"
+                ? "bg-white text-[#17623b] shadow-[0_2px_7px_rgba(2,47,58,0.08)]"
+                : "text-[#718681] hover:text-[#23633d] hover:bg-white/60"
             }`}
           >
             <span>Split Bill Dibuat ({createdBills.length})</span>
@@ -129,10 +129,10 @@ export const SplitBillManageAndHistory: React.FC<
             role="tab"
             aria-selected={activeTab === "received"}
             onClick={() => onChangeTab("received")}
-            className={`py-2.5 px-3 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+            className={`min-h-[40px] px-2 rounded-[9px] text-[11px] font-bold transition-all cursor-pointer ${
               activeTab === "received"
-                ? "bg-[#009339] text-white shadow-xs"
-                : "text-[#4c696d] hover:text-[#022f3a]"
+                ? "bg-white text-[#17623b] shadow-[0_2px_7px_rgba(2,47,58,0.08)]"
+                : "text-[#718681] hover:text-[#23633d] hover:bg-white/60"
             }`}
           >
             <span>Split Bill Diterima ({receivedBills.length})</span>
@@ -249,46 +249,46 @@ export const SplitBillManageAndHistory: React.FC<
 
                 {/* Card Actions */}
                 {isHistory ? (
-                  <div className="pt-1">
+                  <div className="flex justify-end items-center gap-2 pt-2">
                     <button
                       type="button"
                       onClick={() => onOpenDetail(bill.id)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl border border-[#d7e5da] bg-[#f8fbf8] hover:bg-[#eef6ee] text-xs font-extrabold text-[#022f3a] transition-colors cursor-pointer"
+                      className="min-w-[110px] w-1/4 min-h-[39px] inline-flex items-center justify-center gap-1.5 px-3 rounded-[10px] border border-[#cfe2c8] bg-[#edf5e9] hover:bg-[#e3f0dd] text-[11px] font-bold text-[#17633e] shadow-2xs transition-colors cursor-pointer"
                     >
                       <span>Detail</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 ) : activeTab === "created" ? (
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <div className="flex justify-end items-center gap-2 pt-2">
                     <button
                       type="button"
                       onClick={() => onOpenDetail(bill.id)}
-                      className="py-2.5 px-3 rounded-xl border border-[#d7e5da] bg-white hover:bg-[#f6faf6] text-xs font-extrabold text-[#022f3a] transition-colors cursor-pointer"
+                      className="min-w-[100px] w-1/4 min-h-[39px] px-3 rounded-[10px] border border-[#cfe2c8] bg-[#edf5e9] hover:bg-[#e3f0dd] text-[11px] font-bold text-[#17633e] shadow-2xs transition-colors cursor-pointer"
                     >
                       Detail
                     </button>
                     <button
                       type="button"
                       onClick={() => onAskCancel(bill.id)}
-                      className="py-2.5 px-3 rounded-xl border border-[#f4d4d2] bg-[#fff5f4] hover:bg-[#ffe9e7] text-xs font-extrabold text-[#b84742] transition-colors cursor-pointer"
+                      className="min-w-[100px] w-1/4 min-h-[39px] px-3 rounded-[10px] border border-[#f1c9c4] bg-[#fff0ee] hover:bg-[#ffe6e3] text-[11px] font-bold text-[#b8433d] shadow-2xs transition-colors cursor-pointer"
                     >
                       Batalkan
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <div className="flex justify-end items-center gap-2 pt-2">
                     <button
                       type="button"
                       onClick={() => onOpenDetail(bill.id)}
-                      className="py-2.5 px-3 rounded-xl border border-[#d7e5da] bg-white hover:bg-[#f6faf6] text-xs font-extrabold text-[#022f3a] transition-colors cursor-pointer"
+                      className="min-w-[100px] w-1/4 min-h-[39px] px-3 rounded-[10px] border border-[#cfe2c8] bg-[#edf5e9] hover:bg-[#e3f0dd] text-[11px] font-bold text-[#17633e] shadow-2xs transition-colors cursor-pointer"
                     >
                       Detail
                     </button>
                     <button
                       type="button"
                       onClick={() => onStartPayment(bill.id)}
-                      className="py-2.5 px-3 rounded-xl bg-[#7ed957] hover:bg-[#6ec948] text-xs font-extrabold text-[#022f3a] transition-colors cursor-pointer"
+                      className="min-w-[100px] w-1/4 min-h-[39px] px-3 rounded-[10px] bg-[#009339] hover:bg-[#087e3a] text-[11px] font-bold text-white shadow-[0_4px_9px_rgba(0,147,57,0.13)] transition-colors cursor-pointer"
                     >
                       Bayar
                     </button>

@@ -1,6 +1,9 @@
 import bcrypt from "bcryptjs";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/db/client";
 import { isDemoAccount, maskAccountNumber } from "@/lib/user-helpers";
+import { ensureUserWalletsAndDemoConnections } from "@/lib/funding-sources.service";
+import { DashboardService } from "@/modules/dashboard/services/dashboard.service";
 import {
   SEED_QRIS_PROMOS,
   LEGACY_QRIS_PROMO_CODES,
@@ -185,25 +188,12 @@ export class QrisService {
     userId?: string
   ): Promise<QrisFundingSource[]> {
     const user = await this.resolveUser(userId);
-    const isDemo = isDemoAccount(user);
     const activePromos = await this.getActiveQrisPromos();
 
-    // 1. Wallet internal U-LET
-    let internalWallet = await prisma.uletInternalWallet.findUnique({
-      where: { userId: user.id },
-    });
+    // 1 & 2. Pastikan dompet internal & koneksi sumber dana sinkron dengan database (tanpa re-seed jika sudah pernah dikelola)
+    const { internalWallet } = await ensureUserWalletsAndDemoConnections(user);
 
-    if (!internalWallet) {
-      internalWallet = await prisma.uletInternalWallet.create({
-        data: {
-          userId: user.id,
-          saldo_aktif: isDemo ? 350000 : 0,
-        },
-      });
-    }
-
-    // 2. E-wallet terhubung
-    let connections = await prisma.userEwalletConnection.findMany({
+    const connections = await prisma.userEwalletConnection.findMany({
       where: {
         userId: user.id,
         status_koneksi: "CONNECTED",
@@ -211,49 +201,6 @@ export class QrisService {
       include: { provider: true },
       orderBy: { waktu_terhubung: "asc" },
     });
-
-    // Seed e-wallet standar untuk akun demo apabila belum terhubung (selaras Dashboard & MU 8)
-    if (isDemo && connections.length === 0) {
-      const demoSeed = [
-        { kode: "GOPAY", nama: "GoPay", phone: "081291992841", balance: 420500 },
-        { kode: "OVO", nama: "OVO", phone: "081291990912", balance: 255000 },
-        { kode: "DANA", nama: "DANA", phone: "081291997620", balance: 625000 },
-        { kode: "SHOPEEPAY", nama: "ShopeePay", phone: "081291994438", balance: 149500 },
-      ];
-
-      for (const item of demoSeed) {
-        let prov = await prisma.supportedEwalletProvider.findUnique({
-          where: { kode_provider: item.kode },
-        });
-        if (!prov) {
-          prov = await prisma.supportedEwalletProvider.create({
-            data: {
-              kode_provider: item.kode,
-              nama_provider: item.nama,
-              kategori: "E-WALLET",
-              status_layanan_aktif: true,
-            },
-          });
-        }
-        const fakeToken = await bcrypt.hash(`TOKEN_${item.kode}_${user.id}`, 6);
-        await prisma.userEwalletConnection.create({
-          data: {
-            userId: user.id,
-            providerId: prov.id,
-            nomor_akun_ewallet: item.phone,
-            saldo_terkini: item.balance,
-            status_koneksi: "CONNECTED",
-            access_token_encrypted: fakeToken,
-          },
-        });
-      }
-
-      connections = await prisma.userEwalletConnection.findMany({
-        where: { userId: user.id, status_koneksi: "CONNECTED" },
-        include: { provider: true },
-        orderBy: { waktu_terhubung: "asc" },
-      });
-    }
 
     const matchPromo = (code: string, name: string) => {
       const p = activePromos.find(
@@ -334,10 +281,51 @@ export class QrisService {
   }
 
   /**
-   * Memastikan kategori anggaran master ada lalu mencatat pengeluaran QRIS ke Smart Budgeting.
+   * Pastikan 9 kategori anggaran master tersedia di luar transaksi atomik
+   * agar tidak memperlambat interactive $transaction pada database remote.
+   */
+  private static async ensureBudgetCategoryMap(): Promise<Map<string, string>> {
+    const existing = await prisma.budgetCategory.findMany({
+      select: { id: true, kode_kategori: true, nama_kategori: true },
+    });
+
+    const catMap = new Map<string, string>();
+    const existingCodes = new Set(existing.map((c) => c.kode_kategori));
+    for (const c of existing) {
+      catMap.set(c.nama_kategori.toLowerCase(), c.id);
+    }
+
+    const missing = DEFAULT_BUDGET_CATEGORIES.filter(
+      (def) => !existingCodes.has(def.kode_kategori)
+    );
+    if (missing.length > 0) {
+      await prisma.budgetCategory.createMany({
+        data: missing.map((def) => ({
+          kode_kategori: def.kode_kategori,
+          nama_kategori: def.nama_kategori,
+          ikon_kategori: def.ikon_kategori,
+          status_aktif: true,
+        })),
+        skipDuplicates: true,
+      });
+
+      const refreshed = await prisma.budgetCategory.findMany({
+        select: { id: true, nama_kategori: true },
+      });
+      for (const c of refreshed) {
+        catMap.set(c.nama_kategori.toLowerCase(), c.id);
+      }
+    }
+
+    return catMap;
+  }
+
+  /**
+   * Mencatat pengeluaran QRIS ke Smart Budgeting di dalam transaksi atomik.
    */
   private static async recordQrisExpenseToBudget(
-    tx: any,
+    tx: Prisma.TransactionClient,
+    catMap: Map<string, string>,
     params: {
       userId: string;
       transactionId: string;
@@ -347,25 +335,6 @@ export class QrisService {
       occurredAt: Date;
     }
   ) {
-    // 1. Pastikan master 9 kategori tersedia
-    const catMap = new Map<string, string>();
-    for (const def of DEFAULT_BUDGET_CATEGORIES) {
-      const cat = await tx.budgetCategory.upsert({
-        where: { kode_kategori: def.kode_kategori },
-        update: {
-          nama_kategori: def.nama_kategori,
-          ikon_kategori: def.ikon_kategori,
-        },
-        create: {
-          kode_kategori: def.kode_kategori,
-          nama_kategori: def.nama_kategori,
-          ikon_kategori: def.ikon_kategori,
-          status_aktif: true,
-        },
-      });
-      catMap.set(def.nama_kategori.toLowerCase(), cat.id);
-    }
-
     const targetCategoryId =
       catMap.get(params.kategoriTransaksi.toLowerCase()) ||
       catMap.get("lainnya");
@@ -377,7 +346,7 @@ export class QrisService {
     const monthStart = new Date(Date.UTC(year, month - 1, 1));
     const monthEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59));
 
-    // 2. Cari budget BULANAN untuk bulan terjadinya transaksi
+    // 1. Cari budget BULANAN untuk bulan terjadinya transaksi
     let monthlyBudget = await tx.userBudget.findFirst({
       where: {
         userId: params.userId,
@@ -388,7 +357,6 @@ export class QrisService {
     });
 
     if (!monthlyBudget) {
-      // Ambil rencana alokasi terakhir milik user jika ada, atau pakai batas default kategori MU
       const latestBudget = await tx.userBudget.findFirst({
         where: { userId: params.userId, periode_anggaran: "MONTHLY" },
         orderBy: { tanggal_mulai: "desc" },
@@ -396,7 +364,7 @@ export class QrisService {
       });
 
       const defaultTotal = latestBudget?.total_anggaran || 4000000;
-      monthlyBudget = await tx.userBudget.create({
+      const createdMonthly = await tx.userBudget.create({
         data: {
           userId: params.userId,
           periode_anggaran: "MONTHLY",
@@ -409,11 +377,12 @@ export class QrisService {
         },
       });
 
+      const allocPayload: Prisma.BudgetCategoryAllocationCreateManyInput[] = [];
       for (const def of DEFAULT_BUDGET_CATEGORIES) {
         const catId = catMap.get(def.nama_kategori.toLowerCase());
         if (!catId) continue;
         const prevAlloc = latestBudget?.allocations.find(
-          (a: any) => a.categoryId === catId
+          (a) => a.categoryId === catId
         );
         const baselineLimit =
           MU_NOV_2026_ALLOCATIONS.find(
@@ -421,19 +390,28 @@ export class QrisService {
           )?.alokasi || 200000;
         const allocAmount = prevAlloc?.nominal_alokasi ?? baselineLimit;
 
-        await tx.budgetCategoryAllocation.create({
-          data: {
-            budgetId: monthlyBudget.id,
-            userId: params.userId,
-            categoryId: catId,
-            nominal_alokasi: allocAmount,
-            nominal_terpakai: 0,
-            sisa_kategori: allocAmount,
-            persentase_penggunaan: 0,
-          },
+        allocPayload.push({
+          budgetId: createdMonthly.id,
+          userId: params.userId,
+          categoryId: catId,
+          nominal_alokasi: allocAmount,
+          nominal_terpakai: 0,
+          sisa_kategori: allocAmount,
+          persentase_penggunaan: 0,
         });
       }
+
+      if (allocPayload.length > 0) {
+        await tx.budgetCategoryAllocation.createMany({ data: allocPayload });
+      }
+
+      monthlyBudget = await tx.userBudget.findUnique({
+        where: { id: createdMonthly.id },
+        include: { allocations: true },
+      });
     }
+
+    if (!monthlyBudget) return null;
 
     // Helper untuk mengupdate satu UserBudget (bulanan/mingguan) & alokasi kategorinya
     const applyExpenseToBudget = async (budgetId: string) => {
@@ -652,8 +630,10 @@ export class QrisService {
     const kodeTransaksi =
       "ULET-" + Math.random().toString(36).substring(2, 8).toUpperCase();
     const now = new Date();
+    const budgetCatMap = await this.ensureBudgetCategoryMap();
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(
+      async (tx) => {
       // Validasi & potong saldo secara atomik per sumber dana
       for (const alloc of input.allocations) {
         if (alloc.nominalAlokasi <= 0) continue;
@@ -785,14 +765,18 @@ export class QrisService {
       }
 
       // Sinkronkan pengeluaran QRIS ke modul Smart Budgeting
-      const budgetUpdated = await this.recordQrisExpenseToBudget(tx, {
-        userId: user.id,
-        transactionId: qrisTx.id,
-        merchantName: input.merchantName,
-        kategoriTransaksi: input.kategoriTransaksi,
-        amountPaid: input.totalBayarAkhir,
-        occurredAt: now,
-      });
+      const budgetUpdated = await this.recordQrisExpenseToBudget(
+        tx,
+        budgetCatMap,
+        {
+          userId: user.id,
+          transactionId: qrisTx.id,
+          merchantName: input.merchantName,
+          kategoriTransaksi: input.kategoriTransaksi,
+          amountPaid: input.totalBayarAkhir,
+          occurredAt: now,
+        }
+      );
 
       return {
         transactionId: qrisTx.id,
@@ -817,8 +801,14 @@ export class QrisService {
         waktuTransaksi: qrisTx.waktu_transaksi.toISOString(),
         budgetUpdated,
       };
-    });
+      },
+      {
+        maxWait: 10000,
+        timeout: 25000,
+      }
+    );
 
+    await DashboardService.syncBalance(user.id);
     return result;
   }
 }

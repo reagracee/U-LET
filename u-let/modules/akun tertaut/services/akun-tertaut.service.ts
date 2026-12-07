@@ -14,6 +14,7 @@ import {
   maskAccountNumber,
   toLocalPhoneDigits,
 } from "@/lib/user-helpers";
+import { ensureUserWalletsAndDemoConnections } from "@/lib/funding-sources.service";
 import { DashboardService } from "@/modules/dashboard/services/dashboard.service";
 
 /**
@@ -115,21 +116,10 @@ export class AkunTertautService {
       where: { userId: user.id },
     });
 
-    let internalWallet = await prisma.uletInternalWallet.findUnique({
-      where: { userId: user.id },
-    });
+    const { internalWallet } = await ensureUserWalletsAndDemoConnections(user);
 
-    if (!internalWallet) {
-      internalWallet = await prisma.uletInternalWallet.create({
-        data: {
-          userId: user.id,
-          saldo_aktif: isDemo ? 350000 : 0,
-        },
-      });
-    }
-
-    // Ambil koneksi sumber dana dari database
-    let dbConnections = await prisma.userEwalletConnection.findMany({
+    // Ambil koneksi sumber dana dari database (tanpa re-seed jika sudah pernah dikelola/diputus)
+    const dbConnections = await prisma.userEwalletConnection.findMany({
       where: {
         userId: user.id,
         status_koneksi: "CONNECTED",
@@ -139,43 +129,6 @@ export class AkunTertautService {
       },
       orderBy: { waktu_terhubung: "asc" },
     });
-
-    // Seed koneksi awal HANYA untuk akun demo
-    if (isDemo && dbConnections.length === 0) {
-      const seedDefaults = [
-        { kode: "GOPAY", nama: "GoPay", balance: 420500, sync: "2 menit lalu" },
-        { kode: "OVO", nama: "OVO", balance: 255000, sync: "3 menit lalu" },
-        { kode: "DANA", nama: "DANA", balance: 625000, sync: "Baru saja" },
-        { kode: "SHOPEE", nama: "ShopeePay", balance: 149500, sync: "5 menit lalu" },
-      ];
-
-      for (const item of seedDefaults) {
-        const prov = await prisma.supportedEwalletProvider.findFirst({
-          where: {
-            OR: [{ kode_provider: item.kode }, { nama_provider: item.nama }],
-          },
-        });
-        if (prov) {
-          const fakeToken = await bcrypt.hash(`TOKEN_${item.kode}_${user.id}`, 6);
-          await prisma.userEwalletConnection.create({
-            data: {
-              userId: user.id,
-              providerId: prov.id,
-              nomor_akun_ewallet: localPhone,
-              saldo_terkini: item.balance,
-              status_koneksi: "CONNECTED",
-              access_token_encrypted: fakeToken,
-            },
-          });
-        }
-      }
-
-      dbConnections = await prisma.userEwalletConnection.findMany({
-        where: { userId: user.id, status_koneksi: "CONNECTED" },
-        include: { provider: true },
-        orderBy: { waktu_terhubung: "asc" },
-      });
-    }
 
     const accounts: ConnectedAccountItem[] = [];
 

@@ -12,8 +12,7 @@ export type UnifiedNotificationSource =
   | "SUBSCRIPTION"
   | "BUDGET"
   | "SPLIT_BILL"
-  | "SECURITY"
-  | "ACTIVITY";
+  | "INCOME";
 
 export interface UnifiedNotificationItem {
   id: string;
@@ -59,9 +58,9 @@ export class NotificationCenterService {
           take: 5,
         }),
         prisma.dashboardRecentActivity.findMany({
-          where: { userId: user.id },
+          where: { userId: user.id, arah_arus_dana: "IN" },
           orderBy: { waktu_transaksi: "desc" },
-          take: 3,
+          take: 5,
         }),
       ]);
 
@@ -114,29 +113,15 @@ export class NotificationCenterService {
       });
     }
 
-    // 4. Notifikasi Keamanan / KYC jika belum verifikasi KTP
-    if (!user.status_kyc) {
-      notifications.push({
-        id: `kyc-reminder-${user.id}`,
-        source: "SECURITY",
-        kind: "warn",
-        chip: "KEAMANAN",
-        heading: "Verifikasi KTP diperlukan",
-        copy: "Verifikasi identitas untuk mengakses fitur transfer dan menautkan akun.",
-        href: "/verifikasi-ktp",
-      });
-    }
-
-    // 5. Aktivitas Transaksi Terbaru
+    // 4. Notifikasi Uang Masuk Terbaru (tanpa uang keluar)
     for (const act of recentActivities) {
-      const sign = act.arah_arus_dana === "IN" ? "+" : "-";
       notifications.push({
-        id: `act-${act.id}`,
-        source: "ACTIVITY",
+        id: `in-${act.id}`,
+        source: "INCOME",
         kind: "info",
-        chip: "AKTIVITAS",
+        chip: "UANG MASUK",
         heading: act.metode_atau_tujuan,
-        copy: `${sign}Rp${Math.round(act.nominal).toLocaleString(
+        copy: `+Rp${Math.round(act.nominal).toLocaleString(
           "id-ID"
         )} · ${formatWibDateTime(act.waktu_transaksi)}`,
         href: "/dashboard?view=transactions",

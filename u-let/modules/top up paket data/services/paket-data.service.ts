@@ -1,7 +1,13 @@
 import bcrypt from "bcryptjs";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/db/client";
 import { ensureDataPackageCatalogSeeded } from "@/db/seed-paket-data";
 import { isDemoAccount, normalizeToPlus62 } from "@/lib/user-helpers";
+import {
+  debitFundingSourceInTx,
+  refundFundingSourceInTx,
+} from "@/lib/funding-sources.service";
+import { syncExpenseToActiveBudgetsInTx } from "@/lib/budget-sync.service";
 import { DashboardService } from "@/modules/dashboard/services/dashboard.service";
 import { PulsaService } from "@/modules/top up pulsa/services/pulsa.service";
 import {
@@ -58,7 +64,11 @@ function refundMessageFor(
   return "Saldo tidak terpotong.";
 }
 
-function serializeTransaction(tx: any): DataPackageReceipt {
+type DataPackageTxWithOperator = Prisma.DataPackageTransactionGetPayload<{
+  include: { operator: true };
+}>;
+
+function serializeTransaction(tx: DataPackageTxWithOperator): DataPackageReceipt {
   const status = tx.status_transaksi as PulsaTransactionStatus;
   const refundStatus = tx.status_rekonsiliasi_refund as PulsaRefundStatus;
   return {
@@ -148,91 +158,8 @@ export class DataPackageService {
     };
   }
 
-  private static async debitSourceInTx(
-    tx: any,
-    userId: string,
-    isDemo: boolean,
-    source: DataPackageFundingSource,
-    amount: number,
-    now: Date
-  ) {
-    if (source.id === "ulet") {
-      const wallet = await tx.uletInternalWallet.findUnique({
-        where: { userId },
-      });
-      if (!wallet || wallet.saldo_aktif < amount) {
-        throw new Error("Saldo sumber dana tidak mencukupi.");
-      }
-      await tx.uletInternalWallet.update({
-        where: { userId },
-        data: { saldo_aktif: wallet.saldo_aktif - amount },
-      });
-      return;
-    }
-
-    const conn = await tx.userEwalletConnection.findFirst({
-      where: {
-        userId,
-        status_koneksi: "CONNECTED",
-        OR: [
-          { provider: { kode_provider: source.logoCode } },
-          { provider: { kode_provider: source.id.toUpperCase() } },
-          { provider: { nama_provider: source.name } },
-        ],
-      },
-    });
-
-    if (conn) {
-      if (conn.saldo_terkini < amount) {
-        throw new Error("Saldo sumber dana tidak mencukupi.");
-      }
-      await tx.userEwalletConnection.update({
-        where: { id: conn.id },
-        data: {
-          saldo_terkini: conn.saldo_terkini - amount,
-          waktu_sinkronisasi_terakhir: now,
-        },
-      });
-      return;
-    }
-
-    if (isDemo) {
-      let provider = await tx.supportedEwalletProvider.findFirst({
-        where: {
-          OR: [
-            { kode_provider: source.logoCode },
-            { nama_provider: source.name },
-          ],
-        },
-      });
-      if (!provider) {
-        provider = await tx.supportedEwalletProvider.create({
-          data: {
-            kode_provider: source.logoCode,
-            nama_provider: source.name,
-            kategori: "E-WALLET",
-            status_layanan_aktif: true,
-          },
-        });
-      }
-      await tx.userEwalletConnection.create({
-        data: {
-          userId,
-          providerId: provider.id,
-          nomor_akun_ewallet: source.account.replace(/\D/g, "") || "0000",
-          status_koneksi: "CONNECTED",
-          saldo_terkini: Math.max(0, source.balance - amount),
-          waktu_sinkronisasi_terakhir: now,
-        },
-      });
-      return;
-    }
-
-    throw new Error("Sumber dana terpilih tidak tersedia di akun Anda.");
-  }
-
   private static async recordSuccessLedgersInTx(
-    tx: any,
+    tx: Prisma.TransactionClient,
     userId: string,
     operatorName: string,
     packageName: string,
@@ -240,70 +167,27 @@ export class DataPackageService {
     reference: string,
     paidAt: Date
   ) {
+    const title = `Paket Data ${operatorName} - ${packageName}`;
     await tx.dashboardRecentActivity.create({
       data: {
         userId,
         jenis_transaksi: "PPOB",
-        metode_atau_tujuan: `Paket Data ${operatorName} - ${packageName}`,
+        metode_atau_tujuan: title,
         nominal: totalPayment,
         arah_arus_dana: "OUT",
         transaction_id: reference,
       },
     });
 
-    const budget = await tx.userBudget.findFirst({
-      where: {
-        userId,
-        status_aktif: true,
-        tanggal_mulai: { lte: paidAt },
-        tanggal_selesai: { gte: paidAt },
-      },
-      include: {
-        allocations: { include: { category: true } },
-      },
+    await syncExpenseToActiveBudgetsInTx(tx, {
+      userId,
+      transactionRef: reference,
+      title: `Paket Data ${operatorName}: ${packageName}`,
+      categoryName: "Tagihan",
+      amount: totalPayment,
+      occurredAt: paidAt,
+      autoCategorized: true,
     });
-
-    if (budget) {
-      const tagihanAlloc = budget.allocations.find(
-        (a: any) => a.category.nama_kategori === "Tagihan"
-      );
-      await tx.budgetExpenseRecord.create({
-        data: {
-          budgetId: budget.id,
-          allocationId: tagihanAlloc?.id || null,
-          userId,
-          transaction_id: reference,
-          sumber_pencatatan: "AUTO_ULET_TRANSACTION",
-          judul_pengeluaran: `Paket Data ${operatorName}: ${packageName}`,
-          nominal_pengeluaran: totalPayment,
-          dikategorikan_otomatis: true,
-          status_transaksi: "SUCCESS",
-          waktu_transaksi: paidAt,
-        },
-      });
-      await tx.userBudget.update({
-        where: { id: budget.id },
-        data: {
-          total_terpakai: budget.total_terpakai + totalPayment,
-          sisa_anggaran: budget.sisa_anggaran - totalPayment,
-        },
-      });
-      if (tagihanAlloc) {
-        const nextSpent = tagihanAlloc.nominal_terpakai + totalPayment;
-        const nextPct =
-          tagihanAlloc.nominal_alokasi > 0
-            ? Math.round((nextSpent / tagihanAlloc.nominal_alokasi) * 100)
-            : 0;
-        await tx.budgetCategoryAllocation.update({
-          where: { id: tagihanAlloc.id },
-          data: {
-            nominal_terpakai: nextSpent,
-            sisa_kategori: tagihanAlloc.nominal_alokasi - nextSpent,
-            persentase_penggunaan: nextPct,
-          },
-        });
-      }
-    }
   }
 
   /**
@@ -363,69 +247,58 @@ export class DataPackageService {
     const now = new Date();
 
     if (validated.simulateFailed) {
-      const failedTx = await prisma.$transaction(async (tx) => {
-        if (validated.simulateDebitedFailure) {
-          await this.debitSourceInTx(
-            tx,
-            user.id,
-            isDemo,
-            selectedSource,
-            totalPayment,
-            now
-          );
-          if (selectedSource.id === "ulet") {
-            await tx.uletInternalWallet.updateMany({
-              where: { userId: user.id },
-              data: { saldo_aktif: { increment: totalPayment } },
-            });
-          } else {
-            await tx.userEwalletConnection.updateMany({
-              where: {
-                userId: user.id,
-                status_koneksi: "CONNECTED",
-                OR: [
-                  { provider: { kode_provider: selectedSource.logoCode } },
-                  { provider: { kode_provider: selectedSource.id.toUpperCase() } },
-                  { provider: { nama_provider: selectedSource.name } },
-                ],
-              },
-              data: {
-                saldo_terkini: { increment: totalPayment },
-                waktu_sinkronisasi_terakhir: now,
-              },
-            });
+      const failedTx = await prisma.$transaction(
+        async (tx) => {
+          if (validated.simulateDebitedFailure) {
+            await debitFundingSourceInTx(
+              tx,
+              user.id,
+              selectedSource.id,
+              selectedSource.name,
+              totalPayment,
+              now
+            );
+            await refundFundingSourceInTx(
+              tx,
+              user.id,
+              selectedSource.id,
+              selectedSource.name,
+              totalPayment,
+              now
+            );
           }
-        }
 
-        return tx.dataPackageTransaction.create({
-          data: {
-            userId: user.id,
-            operatorId: pkg.operatorId,
-            productId: pkg.id,
-            kode_referensi_transaksi: reference,
-            nomor_hp_tujuan: formattedTarget,
-            apakah_nomor_sendiri: isOwnNumber,
-            source_id: selectedSource.id,
-            source_name: selectedSource.name,
-            nama_paket_dibeli: pkg.nama_paket,
-            rincian_paket_dibeli: pkg.rincian_kuota,
-            kuota_dibeli: pkg.kuota_label,
-            masa_berlaku_hari: pkg.masa_berlaku_hari,
-            harga_paket: pkg.harga_jual,
-            biaya_admin: pkg.biaya_admin,
-            total_pembayaran: totalPayment,
-            terverifikasi_pin: true,
-            status_transaksi: "FAILED",
-            status_rekonsiliasi_refund: validated.simulateDebitedFailure
-              ? "REFUNDED"
-              : "NOT_REQUIRED",
-            jumlah_pengecekan_pending: 0,
-            waktu_transaksi: now,
-            waktu_selesai: now,
-          },
-          include: { operator: true },
-        });
-      });
+          return tx.dataPackageTransaction.create({
+            data: {
+              userId: user.id,
+              operatorId: pkg.operatorId,
+              productId: pkg.id,
+              kode_referensi_transaksi: reference,
+              nomor_hp_tujuan: formattedTarget,
+              apakah_nomor_sendiri: isOwnNumber,
+              source_id: selectedSource.id,
+              source_name: selectedSource.name,
+              nama_paket_dibeli: pkg.nama_paket,
+              rincian_paket_dibeli: pkg.rincian_kuota,
+              kuota_dibeli: pkg.kuota_label,
+              masa_berlaku_hari: pkg.masa_berlaku_hari,
+              harga_paket: pkg.harga_jual,
+              biaya_admin: pkg.biaya_admin,
+              total_pembayaran: totalPayment,
+              terverifikasi_pin: true,
+              status_transaksi: "FAILED",
+              status_rekonsiliasi_refund: validated.simulateDebitedFailure
+                ? "REFUNDED"
+                : "NOT_REQUIRED",
+              jumlah_pengecekan_pending: 0,
+              waktu_transaksi: now,
+              waktu_selesai: now,
+            },
+            include: { operator: true },
+          });
+        },
+        { maxWait: 10000, timeout: 30000 }
+      );
 
       return serializeTransaction(failedTx);
     }
@@ -460,56 +333,59 @@ export class DataPackageService {
       return serializeTransaction(pendingTx);
     }
 
-    const successTx = await prisma.$transaction(async (tx) => {
-      await this.debitSourceInTx(
-        tx,
-        user.id,
-        isDemo,
-        selectedSource,
-        totalPayment,
-        now
-      );
+    const successTx = await prisma.$transaction(
+      async (tx) => {
+        await debitFundingSourceInTx(
+          tx,
+          user.id,
+          selectedSource.id,
+          selectedSource.name,
+          totalPayment,
+          now
+        );
 
-      const created = await tx.dataPackageTransaction.create({
-        data: {
-          userId: user.id,
-          operatorId: pkg.operatorId,
-          productId: pkg.id,
-          kode_referensi_transaksi: reference,
-          nomor_hp_tujuan: formattedTarget,
-          apakah_nomor_sendiri: isOwnNumber,
-          source_id: selectedSource.id,
-          source_name: selectedSource.name,
-          nama_paket_dibeli: pkg.nama_paket,
-          rincian_paket_dibeli: pkg.rincian_kuota,
-          kuota_dibeli: pkg.kuota_label,
-          masa_berlaku_hari: pkg.masa_berlaku_hari,
-          harga_paket: pkg.harga_jual,
-          biaya_admin: pkg.biaya_admin,
-          total_pembayaran: totalPayment,
-          terverifikasi_pin: true,
-          status_transaksi: "SUCCESS",
-          status_rekonsiliasi_refund: "NOT_REQUIRED",
-          serial_number_biller: generateBillerSn(),
-          jumlah_pengecekan_pending: 0,
-          waktu_transaksi: now,
-          waktu_selesai: now,
-        },
-        include: { operator: true },
-      });
+        const created = await tx.dataPackageTransaction.create({
+          data: {
+            userId: user.id,
+            operatorId: pkg.operatorId,
+            productId: pkg.id,
+            kode_referensi_transaksi: reference,
+            nomor_hp_tujuan: formattedTarget,
+            apakah_nomor_sendiri: isOwnNumber,
+            source_id: selectedSource.id,
+            source_name: selectedSource.name,
+            nama_paket_dibeli: pkg.nama_paket,
+            rincian_paket_dibeli: pkg.rincian_kuota,
+            kuota_dibeli: pkg.kuota_label,
+            masa_berlaku_hari: pkg.masa_berlaku_hari,
+            harga_paket: pkg.harga_jual,
+            biaya_admin: pkg.biaya_admin,
+            total_pembayaran: totalPayment,
+            terverifikasi_pin: true,
+            status_transaksi: "SUCCESS",
+            status_rekonsiliasi_refund: "NOT_REQUIRED",
+            serial_number_biller: generateBillerSn(),
+            jumlah_pengecekan_pending: 0,
+            waktu_transaksi: now,
+            waktu_selesai: now,
+          },
+          include: { operator: true },
+        });
 
-      await this.recordSuccessLedgersInTx(
-        tx,
-        user.id,
-        pkg.operator.nama_operator,
-        pkg.nama_paket,
-        totalPayment,
-        reference,
-        now
-      );
+        await this.recordSuccessLedgersInTx(
+          tx,
+          user.id,
+          pkg.operator.nama_operator,
+          pkg.nama_paket,
+          totalPayment,
+          reference,
+          now
+        );
 
-      return created;
-    });
+        return created;
+      },
+      { maxWait: 10000, timeout: 30000 }
+    );
 
     await DashboardService.syncBalance(user.id);
     return serializeTransaction(successTx);
@@ -523,7 +399,6 @@ export class DataPackageService {
   ): Promise<DataPackageReceipt> {
     const validated = checkPendingDataPackageSchema.parse(input);
     const user = await PulsaService.resolveUser(validated.userId);
-    const isDemo = isDemoAccount(user);
 
     const existing = await prisma.dataPackageTransaction.findUnique({
       where: { id: validated.transactionId },
@@ -543,45 +418,48 @@ export class DataPackageService {
     const totalPayment = Math.round(existing.total_pembayaran);
     const now = new Date();
 
-    const completed = await prisma.$transaction(async (tx) => {
-      const locked = await tx.dataPackageTransaction.updateMany({
-        where: { id: existing.id, status_transaksi: "PENDING" },
-        data: {
-          status_transaksi: "SUCCESS",
-          serial_number_biller: generateBillerSn(),
-          jumlah_pengecekan_pending: { increment: 1 },
-          waktu_selesai: now,
-        },
-      });
+    const completed = await prisma.$transaction(
+      async (tx) => {
+        const locked = await tx.dataPackageTransaction.updateMany({
+          where: { id: existing.id, status_transaksi: "PENDING" },
+          data: {
+            status_transaksi: "SUCCESS",
+            serial_number_biller: generateBillerSn(),
+            jumlah_pengecekan_pending: { increment: 1 },
+            waktu_selesai: now,
+          },
+        });
 
-      if (locked.count === 1) {
-        if (!source || source.balance < totalPayment) {
-          throw new Error("Saldo sumber dana tidak lagi mencukupi.");
+        if (locked.count === 1) {
+          if (!source || source.balance < totalPayment) {
+            throw new Error("Saldo sumber dana tidak lagi mencukupi.");
+          }
+          await debitFundingSourceInTx(
+            tx,
+            user.id,
+            source.id,
+            source.name,
+            totalPayment,
+            now
+          );
+          await this.recordSuccessLedgersInTx(
+            tx,
+            user.id,
+            existing.operator.nama_operator,
+            existing.nama_paket_dibeli,
+            totalPayment,
+            existing.kode_referensi_transaksi,
+            now
+          );
         }
-        await this.debitSourceInTx(
-          tx,
-          user.id,
-          isDemo,
-          source,
-          totalPayment,
-          now
-        );
-        await this.recordSuccessLedgersInTx(
-          tx,
-          user.id,
-          existing.operator.nama_operator,
-          existing.nama_paket_dibeli,
-          totalPayment,
-          existing.kode_referensi_transaksi,
-          now
-        );
-      }
 
-      return tx.dataPackageTransaction.findUniqueOrThrow({
-        where: { id: existing.id },
-        include: { operator: true },
-      });
-    });
+        return tx.dataPackageTransaction.findUniqueOrThrow({
+          where: { id: existing.id },
+          include: { operator: true },
+        });
+      },
+      { maxWait: 10000, timeout: 30000 }
+    );
 
     await DashboardService.syncBalance(user.id);
     return serializeTransaction(completed);

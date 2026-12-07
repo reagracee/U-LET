@@ -11,6 +11,11 @@ import {
   ExecuteTransferInput,
 } from "../schemas/transfer.schema";
 import { isDemoAccount } from "@/lib/user-helpers";
+import {
+  findConnectedEwalletInTx,
+  getUnifiedFundingSources,
+} from "@/lib/funding-sources.service";
+import { syncExpenseToActiveBudgetsInTx } from "@/lib/budget-sync.service";
 import { DashboardService } from "@/modules/dashboard/services/dashboard.service";
 
 /**
@@ -200,65 +205,25 @@ export class TransferService {
    */
   static async getFundingSources(userId?: string): Promise<FundingSource[]> {
     const user = await this.resolveUser(userId);
-    const isDemo = isDemoAccount(user);
+    const { internalWallet, connections } = await getUnifiedFundingSources(user.id);
 
-    let internalWallet = await prisma.uletInternalWallet.findUnique({
-      where: { userId: user.id },
-    });
-    if (!internalWallet) {
-      internalWallet = await prisma.uletInternalWallet.create({
-        data: {
-          userId: user.id,
-          saldo_aktif: isDemo ? 350000 : 0,
-        },
-      });
-    }
-
-    // Inisialisasi dengan Dompet U-LET (Internal)
     const sources: FundingSource[] = [
       {
         id: "ulet",
         name: "U-LET",
-        balance: internalWallet.saldo_aktif,
+        balance: Math.round(internalWallet.saldo_aktif),
         kind: "E-Wallet",
         account: "Wallet U-LET",
         isUlet: true,
       },
+      ...connections.map((conn) => ({
+        id: conn.id,
+        name: conn.name,
+        balance: conn.balance,
+        kind: conn.kind,
+        account: conn.account,
+      })),
     ];
-
-    // Ambil koneksi dari database
-    const dbConnections = await prisma.userEwalletConnection.findMany({
-      where: {
-        userId: user.id,
-        status_koneksi: "CONNECTED",
-      },
-      include: { provider: true },
-      orderBy: { waktu_terhubung: "asc" },
-    });
-
-    if (dbConnections.length > 0) {
-      for (const conn of dbConnections) {
-        const rawLast4 = conn.nomor_akun_ewallet
-          ? conn.nomor_akun_ewallet.slice(-4)
-          : "0000";
-        sources.push({
-          id: conn.provider.kode_provider.toLowerCase(),
-          name: conn.provider.nama_provider,
-          balance: conn.saldo_terkini,
-          kind: conn.provider.kategori === "BANK" ? "Bank" : "E-Wallet",
-          account: `•••• ${rawLast4}`,
-        });
-      }
-    } else if (isDemo) {
-      // Default demo sources hanya jika akun demo
-      sources.push(
-        { id: "gopay", name: "GoPay", balance: 420500, kind: "E-Wallet", account: "•••• 2841" },
-        { id: "ovo", name: "OVO", balance: 255000, kind: "E-Wallet", account: "•••• 0912" },
-        { id: "dana", name: "DANA", balance: 625000, kind: "E-Wallet", account: "•••• 7620" },
-        { id: "shopee", name: "ShopeePay", balance: 149500, kind: "E-Wallet", account: "•••• 4438" },
-        { id: "bca", name: "BCA", balance: 275000, kind: "Bank", account: "•••• 6098" }
-      );
-    }
 
     return sources;
   }
@@ -406,55 +371,50 @@ export class TransferService {
       );
     }
 
-    const transaction = await prisma.$transaction(async (tx) => {
-      for (const item of validated.allocations) {
-        const debitAmount = item.amount + (item.adminFee || 0);
-        const isUletSource =
-          item.sourceId.toLowerCase() === "ulet" ||
-          item.sourceName.toUpperCase() === "U-LET";
+    const transaction = await prisma.$transaction(
+      async (tx) => {
+        for (const item of validated.allocations) {
+          const debitAmount = item.amount + (item.adminFee || 0);
+          const isUletSource =
+            item.sourceId.toLowerCase() === "ulet" ||
+            item.sourceName.toUpperCase() === "U-LET";
 
-        if (isUletSource) {
-          const internal = await tx.uletInternalWallet.findUnique({
-            where: { userId: user.id },
-          });
-          if (!internal || internal.saldo_aktif < debitAmount) {
-            throw new Error(
-              "Saldo dompet U-LET Anda tidak mencukupi untuk melakukan transfer ini."
+          if (isUletSource) {
+            const internal = await tx.uletInternalWallet.findUnique({
+              where: { userId: user.id },
+            });
+            if (!internal || internal.saldo_aktif < debitAmount) {
+              throw new Error(
+                "Saldo dompet U-LET Anda tidak mencukupi untuk melakukan transfer ini."
+              );
+            }
+            await tx.uletInternalWallet.update({
+              where: { userId: user.id },
+              data: { saldo_aktif: { decrement: debitAmount } },
+            });
+          } else {
+            const connection = await findConnectedEwalletInTx(
+              tx,
+              user.id,
+              item.sourceId,
+              item.sourceName
             );
-          }
-          await tx.uletInternalWallet.update({
-            where: { userId: user.id },
-            data: { saldo_aktif: { decrement: debitAmount } },
-          });
-        } else {
-          const connection = await tx.userEwalletConnection.findFirst({
-            where: {
-              userId: user.id,
-              status_koneksi: "CONNECTED",
-              provider: {
-                OR: [
-                  { kode_provider: { equals: item.sourceId, mode: "insensitive" } },
-                  { nama_provider: { equals: item.sourceName, mode: "insensitive" } },
-                ],
+
+            if (!connection || connection.saldo_terkini < debitAmount) {
+              throw new Error(
+                `Saldo sumber dana ${item.sourceName} tidak mencukupi untuk melakukan transfer ini.`
+              );
+            }
+
+            await tx.userEwalletConnection.update({
+              where: { id: connection.id },
+              data: {
+                saldo_terkini: { decrement: debitAmount },
+                waktu_sinkronisasi_terakhir: new Date(),
               },
-            },
-          });
-
-          if (!connection || connection.saldo_terkini < debitAmount) {
-            throw new Error(
-              `Saldo sumber dana ${item.sourceName} tidak mencukupi untuk melakukan transfer ini.`
-            );
+            });
           }
-
-          await tx.userEwalletConnection.update({
-            where: { id: connection.id },
-            data: {
-              saldo_terkini: { decrement: debitAmount },
-              waktu_sinkronisasi_terakhir: new Date(),
-            },
-          });
         }
-      }
 
       // Kredit dompet U-LET penerima secara riil (untuk Antar U-LET maupun E-Wallet tujuan U-LET)
       if (isUletTarget && recipientUser) {
@@ -538,8 +498,19 @@ export class TransferService {
         });
       }
 
+      await syncExpenseToActiveBudgetsInTx(tx, {
+        userId: user.id,
+        transactionRef: createdTx.kode_referensi_transaksi,
+        title: `Transfer ${validated.provider} - ${resolvedRecipientName}`,
+        categoryName: validated.category,
+        amount: validated.amount,
+        occurredAt: createdTx.waktu_selesai || createdTx.waktu_dibuat,
+        autoCategorized: false,
+      });
+
       return createdTx;
-    });
+    },
+    { maxWait: 10000, timeout: 30000 });
 
     // 9. Sinkron saldo penerima & pengirim
     if (isUletTarget && recipientUser) {

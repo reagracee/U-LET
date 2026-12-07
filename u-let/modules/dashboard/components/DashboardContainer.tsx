@@ -19,6 +19,8 @@ import { QrisRecommendationModal } from "@/modules/ai recommendation";
 import { SplitBillContainer } from "@/modules/split bill";
 import { PulsaContainer } from "@/modules/top up pulsa";
 import { DataPackageContainer } from "@/modules/top up paket data";
+import { GameContainer } from "@/modules/top up game";
+import { PlnContainer } from "@/modules/top up PLN";
 
 export const DashboardContainer: React.FC = () => {
   const router = useRouter();
@@ -330,6 +332,10 @@ export const DashboardContainer: React.FC = () => {
                 setActiveModal("pulsa");
               } else if (serviceName === "Paket Data") {
                 setActiveModal("paket-data");
+              } else if (serviceName === "Top Up Game") {
+                setActiveModal("game");
+              } else if (serviceName === "Listrik PLN") {
+                setActiveModal("pln");
               } else if (serviceName === "QRIS" || serviceName === "Scan QRIS") {
                 router.push("/qris");
               } else {
@@ -354,7 +360,7 @@ export const DashboardContainer: React.FC = () => {
           </div>
 
           {/* Section 4: Overview News & Insight (WF 5: Top 3 Berita) */}
-          <NewsInsightSection onViewAll={() => showToast("Membuka Portal News & Insight")} />
+          <NewsInsightSection onViewAll={() => router.push("/news-insight")} />
         </main>
       </div>
 
@@ -424,6 +430,30 @@ export const DashboardContainer: React.FC = () => {
       {/* Isi Ulang Paket Data Full Modal (US-16) */}
       <DataPackageContainer
         isOpen={activeModal === "paket-data"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Top Up Game Full Modal (US-17) */}
+      <GameContainer
+        isOpen={activeModal === "game"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Top Up PLN Full Modal (US-18) */}
+      <PlnContainer
+        isOpen={activeModal === "pln"}
         onClose={() => {
           setActiveModal(null);
           fetchDashboardData();

@@ -7,6 +7,9 @@ import { seedSubscriptionsData } from "./seed-subscriptions";
 import { seedSplitBillsData } from "./seed-split-bill";
 import { seedPulsaData } from "./seed-pulsa";
 import { seedDataPackageData } from "./seed-paket-data";
+import { seedGameData } from "./seed-game";
+import { seedPlnData } from "./seed-pln";
+import { seedNewsData } from "./seed-news";
 import bcrypt from "bcryptjs";
 
 async function seedDemoUser() {
@@ -83,6 +86,9 @@ async function main() {
   await seedSplitBillsData();
   await seedPulsaData();
   await seedDataPackageData();
+  await seedGameData();
+  await seedPlnData();
+  await seedNewsData();
 
   console.log("\n=== SEEDING SELESAI ===");
 }

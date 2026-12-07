@@ -75,9 +75,7 @@ export const createSplitBillSchema = z
 
 export const paySplitBillSchema = z.object({
   userId: z.string().optional(),
-  sourceId: z.enum(["ulet", "gopay", "ovo", "dana", "shopee"], {
-    message: "Pilih sumber dana terlebih dahulu.",
-  }),
+  sourceId: z.string().trim().min(1, "Pilih sumber dana terlebih dahulu."),
   pin: z
     .string()
     .regex(/^\d{6}$/, "PIN keamanan harus terdiri dari 6 digit angka."),

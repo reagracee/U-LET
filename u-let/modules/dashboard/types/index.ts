@@ -67,6 +67,8 @@ export type DashboardModalType =
   | "split-bill"
   | "pulsa"
   | "paket-data"
+  | "game"
+  | "pln"
   | "vault"
   | "qris"
   | "notifications"

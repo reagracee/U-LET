@@ -21,7 +21,7 @@ export type SplitBillMemberPaymentStatus =
   | "REFUNDED"
   | "CANCELLED";
 
-export type SplitBillSourceId = "ulet" | "gopay" | "ovo" | "dana" | "shopee";
+export type SplitBillSourceId = string;
 
 export interface SplitBillUserRef {
   id: string;

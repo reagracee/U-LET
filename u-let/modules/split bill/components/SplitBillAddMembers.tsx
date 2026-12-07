@@ -5,7 +5,7 @@ import { Check, Plus, Search, Trash2 } from "lucide-react";
 import { SplitBillUserRef } from "../types";
 import {
   computeEqualShares,
-  formatPhoneDisplay,
+  formatMaskedPhoneDisplay,
   formatRupiah,
   getInitials,
 } from "../utils/formatters";
@@ -42,9 +42,21 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
   const [contacts, setContacts] = useState<SplitBillUserRef[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
+  const rawDigits = searchQuery.replace(/\D/g, "");
+  const localDigits = rawDigits.startsWith("62")
+    ? `0${rawDigits.slice(2)}`
+    : rawDigits.startsWith("0")
+    ? rawDigits
+    : rawDigits
+    ? `0${rawDigits}`
+    : "";
+  const isValidPhoneLength =
+    rawDigits.length >= 10 &&
+    localDigits.length >= 10 &&
+    localDigits.length <= 12;
+
   useEffect(() => {
-    if (!currentUser.id) return;
-    const trimmed = searchQuery.trim();
+    if (!currentUser.id || !isValidPhoneLength) return;
 
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -53,27 +65,29 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
         const res = await fetch(
           `/api/split-bill/contacts?userId=${encodeURIComponent(
             currentUser.id
-          )}&q=${encodeURIComponent(trimmed)}`
+          )}&q=${encodeURIComponent(rawDigits)}`
         );
         const json = await res.json();
         if (!cancelled && json.success) {
-          setContacts(json.contacts || []);
+          setContacts(json.contacts || (Array.isArray(json.data) ? json.data : []));
         }
       } catch {
         if (!cancelled) setContacts([]);
       } finally {
         if (!cancelled) setIsSearching(false);
       }
-    }, trimmed ? 180 : 0);
+    }, 180);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, currentUser.id]);
+  }, [rawDigits, isValidPhoneLength, currentUser.id]);
 
   const memberIdsSet = new Set(members.map((m) => m.id));
-  const filteredResults = contacts.filter((c) => !memberIdsSet.has(c.id));
+  const filteredResults = isValidPhoneLength
+    ? contacts.filter((c) => !memberIdsSet.has(c.id))
+    : [];
 
   const allocatedTotal = members.reduce(
     (sum, m) => sum + (Number(allocations[m.id] || 0) || 0),
@@ -129,26 +143,31 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
       {/* Pencarian Pengguna Terdaftar U-LET */}
       <div className="relative space-y-1.5">
         <label htmlFor="memberSearch" className="block text-xs font-bold text-[#022f3a]">
-          Cari anggota
+          Cari nomor telepon anggota
         </label>
         <div className="relative">
           <Search className="w-4 h-4 text-[#789188] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             id="memberSearch"
-            type="text"
+            type="tel"
+            inputMode="numeric"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nama atau nomor telepon"
+            onChange={(e) => {
+              const cleaned = e.target.value.replace(/\D/g, "");
+              const maxLen = cleaned.startsWith("62") ? 13 : 12;
+              setSearchQuery(cleaned.slice(0, maxLen));
+            }}
+            placeholder="Masukkan 10–12 digit nomor telepon (contoh: 081234567890)"
             autoComplete="off"
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#d6e4da] bg-white text-sm text-[#022f3a] focus:outline-none focus:border-[#7ed957] focus:ring-2 focus:ring-[#7ed957]/20"
           />
         </div>
         <small className="block text-[11px] text-[#7c908b]">
-          Cari pengguna terdaftar U-LET menggunakan nama atau nomor telepon.
+          Ketik 10–12 digit nomor telepon terdaftar U-LET untuk menampilkan nama pengguna.
         </small>
 
-        {/* Daftar / Pencarian Pengguna Terdaftar U-LET */}
-        {(searchQuery.trim() !== "" || filteredResults.length > 0) && (
+        {/* Suggestion Box hanya tampil setelah 10-12 digit diketik */}
+        {isValidPhoneLength && (
           <div className="mt-2 p-2 rounded-2xl border border-[#dbe7de] bg-white shadow-md space-y-1.5 max-h-56 overflow-y-auto">
             {isSearching ? (
               <div className="py-3 text-center text-xs text-[#7c908b]">
@@ -156,14 +175,12 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
               </div>
             ) : filteredResults.length === 0 ? (
               <div className="py-3 px-3 rounded-xl border border-dashed border-[#e2eae2] text-center text-xs text-[#8a9993]">
-                Pengguna tidak ditemukan atau sudah ditambahkan.
+                Nomor telepon tidak terdaftar di U-LET atau sudah ditambahkan.
               </div>
             ) : (
               <>
                 <div className="px-2 py-0.5 text-[11px] font-bold text-[#61787d]">
-                  {searchQuery.trim()
-                    ? `${filteredResults.length} pengguna ditemukan`
-                    : `Pengguna terdaftar U-LET (${filteredResults.length})`}
+                  {filteredResults.length} pengguna ditemukan
                 </div>
                 {filteredResults.map((user) => (
                   <div
@@ -178,7 +195,7 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
                         {user.name}
                       </b>
                       <small className="block text-[11px] text-[#8a9993]">
-                        {formatPhoneDisplay(user.phone)}
+                        {formatMaskedPhoneDisplay(user.phone)}
                       </small>
                     </div>
                     <button
@@ -236,7 +253,7 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
                     {member.name}
                   </b>
                   <small className="block text-[10px] text-[#8a9993] truncate">
-                    {formatPhoneDisplay(member.phone)}
+                    {formatMaskedPhoneDisplay(member.phone)}
                   </small>
                   <span className="block text-[10px] font-bold text-[#428696]">
                     {member.isCreator ? "Pembuat · Kamu" : "Anggota"}

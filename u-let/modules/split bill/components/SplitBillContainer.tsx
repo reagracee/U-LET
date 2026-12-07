@@ -439,7 +439,7 @@ export const SplitBillContainer: React.FC<SplitBillContainerProps> = ({
       aria-modal="true"
       aria-label="Split Bill U-LET"
     >
-      <section className="relative w-full max-w-[780px] h-[min(90vh,760px)] bg-white rounded-3xl shadow-2xl border border-[#dce8df] flex flex-col overflow-hidden animate-scaleUp">
+      <section className="relative w-full max-w-[780px] max-h-[92dvh] bg-white rounded-[22px] shadow-2xl border border-[#dce8df] flex flex-col overflow-hidden animate-scaleUp">
         {/* Top Fixed Header (64px) */}
         <header className="h-16 px-4 sm:px-6 border-b border-[#eaf1ec] flex items-center justify-between shrink-0 bg-white">
           <div className="w-24 flex items-center">

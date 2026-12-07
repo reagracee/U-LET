@@ -57,6 +57,10 @@ model User {
   splitBillPayments        SplitBillPayment[]        @relation("SplitBillPayerUser")
   pulsaTransactions        PulsaTransaction[]
   dataPackageTransactions  DataPackageTransaction[]
+  gameTopupTransactions    GameTopupTransaction[]
+  plnInquiries             PlnInquiry[]
+  plnTransactions          PlnTransaction[]
+  articleReadLogs          UserArticleReadLog[]
 
   @@map("users")
 }
@@ -993,4 +997,360 @@ model DataPackageTransaction {
   waktu_selesai              DateTime?          @map("waktu_selesai")
 
   @@map("data_package_transactions")
+}
+
+// ==========================================
+// US-17: TOP UP GAME (VOUCHER & MATA UANG GAME)
+// ==========================================
+
+// Tabel game_catalogs (US-17 — Katalog Game Populer & Featured)
+model GameCatalog {
+  id                  String               @id @default(uuid())
+  kode_game           String               @unique @map("kode_game") // mlbb | pubgm | freefire | genshin | roblox | valorant
+  nama_game           String               @map("nama_game")
+  genre               String               @map("genre")
+  label_badge         String               @default("Featured") @map("label_badge") // Populer | Featured
+  monogram            String               @map("monogram")
+  accent_color        String               @map("accent_color")
+  url_logo_poster     String?              @map("url_logo_poster")
+  memerlukan_zone_id  Boolean              @default(false) @map("memerlukan_zone_id")
+  petunjuk_format_akun String?             @map("petunjuk_format_akun")
+  sort_order          Int                  @default(0) @map("sort_order")
+  status_aktif        Boolean              @default(true) @map("status_aktif")
+  accountFields       GameAccountField[]
+  promoBanners        GamePromoBanner[]
+  products            GameTopupProduct[]
+  transactions        GameTopupTransaction[]
+
+  @@map("game_catalogs")
+}
+
+// Normalisasi 1NF dari spesifikasi form akun per game di WF 17
+// Tabel game_account_fields (US-17 — Field Dinamis Detail Akun Game)
+model GameAccountField {
+  id                 String                   @id @default(uuid())
+  gameId             String                   @map("game_id")
+  game               GameCatalog              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  field_key          String                   @map("field_key") // userId, zoneId, characterId, region, playerId, uid, server, username, riotId
+  label              String                   @map("label")
+  input_type         String                   @map("input_type") // NUMERIC | TEXT | SELECT
+  placeholder        String                   @map("placeholder")
+  helper_text        String                   @map("helper_text")
+  min_length         Int?                     @map("min_length")
+  max_length         Int?                     @map("max_length")
+  validation_pattern String?                  @map("validation_pattern")
+  full_width         Boolean                  @default(false) @map("full_width")
+  sort_order         Int                      @default(0) @map("sort_order")
+  options            GameAccountFieldOption[]
+
+  @@unique([gameId, field_key])
+  @@map("game_account_fields")
+}
+
+// Tabel game_account_field_options (US-17 — Opsi Dropdown Server/Region per Field)
+model GameAccountFieldOption {
+  id         String           @id @default(uuid())
+  fieldId    String           @map("field_id")
+  field      GameAccountField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  value      String           @map("value")
+  label      String           @map("label")
+  sort_order Int              @default(0) @map("sort_order")
+
+  @@unique([fieldId, value])
+  @@map("game_account_field_options")
+}
+
+// Tabel game_promo_banners (US-17 — Banner Promo/Highlight Game Zone)
+model GamePromoBanner {
+  id                   String       @id @default(uuid())
+  gameId               String?      @map("game_id")
+  game                 GameCatalog? @relation(fields: [gameId], references: [id], onDelete: SetNull)
+  judul_banner         String       @map("judul_banner")
+  subjudul_banner      String?      @map("subjudul_banner")
+  label_tag            String?      @map("label_tag")
+  url_gambar_banner    String       @map("url_gambar_banner")
+  status_aktif         Boolean      @default(true) @map("status_aktif")
+  waktu_mulai_tayang   DateTime     @default(now()) @map("waktu_mulai_tayang")
+  waktu_selesai_tayang DateTime     @map("waktu_selesai_tayang")
+
+  @@map("game_promo_banners")
+}
+
+// Tabel game_topup_products (US-17 — Katalog Nominal & Harga Produk Top Up Game)
+model GameTopupProduct {
+  id                         String                 @id @default(uuid())
+  gameId                     String                 @map("game_id")
+  game                       GameCatalog            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  kode_produk_biller         String                 @unique @map("kode_produk_biller")
+  nama_produk                String                 @map("nama_produk")
+  rincian_produk             String                 @map("rincian_produk")
+  badge_label                String?                @map("badge_label") // Favorit | Best value | null
+  jumlah_mata_uang_virtual   Int                    @map("jumlah_mata_uang_virtual")
+  harga_jual                 Float                  @map("harga_jual")
+  biaya_admin                Float                  @default(0) @map("biaya_admin")
+  status_tersedia            Boolean                @default(true) @map("status_tersedia")
+  sort_order                 Int                    @default(0) @map("sort_order")
+  waktu_diperbarui           DateTime               @default(now()) @map("waktu_diperbarui")
+  transactions               GameTopupTransaction[]
+
+  @@map("game_topup_products")
+}
+
+// Tabel game_topup_transactions (US-17 — Riwayat Transaksi Top Up Game)
+model GameTopupTransaction {
+  id                         String           @id @default(uuid())
+  userId                     String           @map("user_id")
+  user                       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId                     String           @map("game_id")
+  game                       GameCatalog      @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  productId                  String           @map("product_id")
+  product                    GameTopupProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  kode_referensi_transaksi   String           @unique @map("kode_referensi_transaksi")
+  source_id                  String           @map("source_id")
+  source_name                String           @map("source_name")
+  game_user_id               String           @map("game_user_id")
+  game_zone_id               String?          @map("game_zone_id")
+  game_account_details_json  String           @map("game_account_details_json") // JSON array [{ label, value }] sesuai urutan field WF 17
+  nickname_akun_game         String?          @map("nickname_akun_game")
+  nama_produk_dibeli         String           @map("nama_produk_dibeli")
+  rincian_produk_dibeli      String           @map("rincian_produk_dibeli")
+  harga_produk               Float            @map("harga_produk")
+  biaya_admin                Float            @default(0) @map("biaya_admin")
+  total_pembayaran           Float            @map("total_pembayaran")
+  terverifikasi_pin          Boolean          @default(true) @map("terverifikasi_pin")
+  status_transaksi           String           @default("PENDING") @map("status_transaksi") // PENDING | SUCCESS | FAILED
+  status_rekonsiliasi_refund String           @default("NOT_REQUIRED") @map("status_rekonsiliasi_refund") // NOT_REQUIRED | PENDING_REFUND | REFUNDED
+  referensi_biller           String?          @map("referensi_biller")
+  jumlah_pengecekan_pending  Int              @default(0) @map("jumlah_pengecekan_pending")
+  waktu_transaksi            DateTime         @default(now()) @map("waktu_transaksi")
+  waktu_selesai              DateTime?        @map("waktu_selesai")
+
+  @@map("game_topup_transactions")
+}
+
+// ==========================================
+// US-18: TOP UP PLN (TOKEN, PASCABAYAR, & NON-TAGLIS)
+// ==========================================
+
+// Normalisasi golongan tarif & daya listrik PLN (US-18)
+model PlnTariff {
+  id              String            @id @default(uuid())
+  kode_tarif      String            @unique @map("kode_tarif") // R1-450, R1-1300, R2-3500, R3-7700, dst
+  golongan_tarif  String            @map("golongan_tarif") // R-1/TR, R-2/TR, R-3/TR
+  daya_va         Int               @map("daya_va")
+  kategori_subsidi String           @map("kategori_subsidi") // Bersubsidi | Non-Subsidi
+  label_tarif     String            @map("label_tarif") // Misal: R-1/TR - 1.300 VA - Non-Subsidi
+  tarif_per_kwh   Float             @map("tarif_per_kwh")
+  persen_ppj      Float             @default(0.03) @map("persen_ppj")
+  persen_ppn      Float             @default(0) @map("persen_ppn")
+  customers       PlnCustomer[]
+  postpaidBills   PlnPostpaidBill[]
+
+  @@map("pln_tariffs")
+}
+
+// Normalisasi data master pelanggan PLN (IDPEL, Nomor Meter, Nama, Golongan Tarif)
+model PlnCustomer {
+  id                String                @id @default(uuid())
+  tariffId          String                @map("tariff_id")
+  tariff            PlnTariff             @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  idpel             String                @unique @map("idpel") // 12 digit IDPEL
+  nomor_meter       String                @unique @map("nomor_meter") // 11 digit Nomor Meter
+  nama_pelanggan    String                @map("nama_pelanggan")
+  status_aktif      Boolean               @default(true) @map("status_aktif")
+  postpaidBills     PlnPostpaidBill[]
+  nontaglisServices PlnNontaglisService[]
+  inquiries         PlnInquiry[]
+
+  @@map("pln_customers")
+}
+
+// Normalisasi tagihan listrik pascabayar per periode (US-18 BR-03)
+model PlnPostpaidBill {
+  id                    String       @id @default(uuid())
+  customerId            String       @map("customer_id")
+  customer              PlnCustomer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tariffId              String       @map("tariff_id")
+  tariff                PlnTariff    @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  periode_tagihan       String       @map("periode_tagihan") // Misal: November 2026
+  pemakaian_kwh         Int          @map("pemakaian_kwh")
+  ptl_pokok             Float        @map("ptl_pokok")
+  ppj_pbjt_tl           Float        @map("ppj_pbjt_tl")
+  ppn                   Float        @default(0) @map("ppn")
+  nominal_tagihan_pokok Float        @map("nominal_tagihan_pokok")
+  biaya_admin           Float        @default(2500) @map("biaya_admin")
+  status_tagihan        String       @default("UNPAID") @map("status_tagihan") // UNPAID | ALREADY_PAID
+  inquiries             PlnInquiry[]
+
+  @@unique([customerId, periode_tagihan])
+  @@map("pln_postpaid_bills")
+}
+
+// Normalisasi daftar layanan & nomor registrasi Non-Taglis PLN (US-18)
+model PlnNontaglisService {
+  id                        String       @id @default(uuid())
+  customerId                String       @map("customer_id")
+  customer                  PlnCustomer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  nomor_registrasi          String       @unique @map("nomor_registrasi") // NT-PLN-2026-001 .. 006
+  jenis_transaksi_nontaglis String       @map("jenis_transaksi_nontaglis") // Perubahan Daya, Penyambungan Baru, dst
+  rincian_layanan           String       @map("rincian_layanan")
+  detail_registrasi         String       @map("detail_registrasi")
+  nominal_biaya_layanan     Float        @map("nominal_biaya_layanan")
+  biaya_admin               Float        @default(2500) @map("biaya_admin")
+  status_tagihan            String       @default("UNPAID") @map("status_tagihan") // UNPAID | ALREADY_PAID
+  inquiries                 PlnInquiry[]
+
+  @@map("pln_nontaglis_services")
+}
+
+// Tabel pln_token_products (US-18 — Katalog Nominal Token Listrik Prabayar)
+model PlnTokenProduct {
+  id                 String           @id @default(uuid())
+  kode_produk_biller String           @unique @map("kode_produk_biller")
+  nominal_token      Float            @map("nominal_token")
+  harga_jual         Float            @map("harga_jual")
+  biaya_admin        Float            @default(2500) @map("biaya_admin")
+  status_tersedia    Boolean          @default(true) @map("status_tersedia")
+  sort_order         Int              @default(0) @map("sort_order")
+  waktu_diperbarui   DateTime         @default(now()) @map("waktu_diperbarui")
+  transactions       PlnTransaction[]
+
+  @@map("pln_token_products")
+}
+
+// Tabel pln_inquiries (US-18 — Hasil Pengecekan Pelanggan & Tagihan PLN)
+model PlnInquiry {
+  id                        String               @id @default(uuid())
+  userId                    String               @map("user_id")
+  user                      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customerId                String?              @map("customer_id")
+  customer                  PlnCustomer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  postpaidBillId            String?              @map("postpaid_bill_id")
+  postpaidBill              PlnPostpaidBill?     @relation(fields: [postpaidBillId], references: [id], onDelete: SetNull)
+  nontaglisServiceId        String?              @map("nontaglis_service_id")
+  nontaglisService          PlnNontaglisService? @relation(fields: [nontaglisServiceId], references: [id], onDelete: SetNull)
+  jenis_layanan_pln         String               @map("jenis_layanan_pln") // TOKEN | POSTPAID | NON_TAGLIS
+  nomor_pelanggan_atau_meter String              @map("nomor_pelanggan_atau_meter")
+  nama_pelanggan            String               @map("nama_pelanggan")
+  tarif_dan_daya            String               @map("tarif_dan_daya")
+  periode_tagihan           String?              @map("periode_tagihan")
+  jenis_transaksi_nontaglis String?              @map("jenis_transaksi_nontaglis")
+  estimasi_kwh              Float?               @map("estimasi_kwh")
+  nominal_tagihan_pokok     Float                @default(0) @map("nominal_tagihan_pokok")
+  biaya_admin               Float                @default(2500) @map("biaya_admin")
+  total_tagihan             Float                @default(0) @map("total_tagihan")
+  status_tagihan            String               @default("UNPAID") @map("status_tagihan") // UNPAID | ALREADY_PAID | NOT_FOUND
+  waktu_inquiry             DateTime             @default(now()) @map("waktu_inquiry")
+  transactions              PlnTransaction[]
+
+  @@map("pln_inquiries")
+}
+
+// Tabel pln_transactions (US-18 — Riwayat Pembayaran Token, Pascabayar, & Non-Taglis)
+model PlnTransaction {
+  id                         String           @id @default(uuid())
+  userId                     String           @map("user_id")
+  user                       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inquiryId                  String           @map("inquiry_id")
+  inquiry                    PlnInquiry       @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  tokenProductId             String?          @map("token_product_id")
+  tokenProduct               PlnTokenProduct? @relation(fields: [tokenProductId], references: [id], onDelete: SetNull)
+  kode_referensi_transaksi   String           @unique @map("kode_referensi_transaksi")
+  jenis_layanan_pln          String           @map("jenis_layanan_pln") // TOKEN | POSTPAID | NON_TAGLIS
+  nomor_pelanggan_atau_meter String           @map("nomor_pelanggan_atau_meter")
+  nomor_meter                String?          @map("nomor_meter")
+  nama_pelanggan             String           @map("nama_pelanggan")
+  tarif_dan_daya             String           @map("tarif_dan_daya")
+  periode_tagihan            String?          @map("periode_tagihan")
+  pemakaian_kwh              Int?             @map("pemakaian_kwh")
+  nomor_registrasi           String?          @map("nomor_registrasi")
+  jenis_layanan_nontaglis    String?          @map("jenis_layanan_nontaglis")
+  rincian_layanan_nontaglis  String?          @map("rincian_layanan_nontaglis")
+  nomor_token_stroom         String?          @map("nomor_token_stroom")
+  jumlah_kwh_didapat         Float?           @map("jumlah_kwh_didapat")
+  source_id                  String           @map("source_id")
+  source_name                String           @map("source_name")
+  nominal_pokok              Float            @map("nominal_pokok")
+  biaya_admin                Float            @default(2500) @map("biaya_admin")
+  total_pembayaran           Float            @map("total_pembayaran")
+  terverifikasi_pin          Boolean          @default(true) @map("terverifikasi_pin")
+  status_transaksi           String           @default("PENDING") @map("status_transaksi") // PENDING | SUCCESS | FAILED
+  status_rekonsiliasi_refund String           @default("NOT_REQUIRED") @map("status_rekonsiliasi_refund") // NOT_REQUIRED | PENDING_REFUND | REFUNDED
+  referensi_biller_pln       String?          @map("referensi_biller_pln")
+  jumlah_pengecekan_pending  Int              @default(0) @map("jumlah_pengecekan_pending")
+  waktu_transaksi            DateTime         @default(now()) @map("waktu_transaksi")
+  waktu_selesai              DateTime?        @map("waktu_selesai")
+
+  @@map("pln_transactions")
+}
+
+// ==========================================
+// US-22: NEWS & INSIGHT (EDUKASI FINANSIAL)
+// ==========================================
+
+// Normalisasi tim editorial / penulis CMS (US-22)
+model ArticleAuthor {
+  id               String             @id @default(uuid())
+  kode_penulis     String             @unique @map("kode_penulis") // admin | developer | staff
+  nama_penulis     String             @map("nama_penulis") // Admin U-LET, Developer U-LET, Staff U-LET
+  inisial          String             @map("inisial") // AU, DU, SU
+  label_organisasi String             @default("Tim Editorial U-LET") @map("label_organisasi")
+  articles         FinancialArticle[]
+
+  @@map("article_authors")
+}
+
+// Tabel financial_articles (US-22 — Berita Trending, Artikel Pilihan, & Pratinjau Dashboard)
+model FinancialArticle {
+  id                       String                      @id @default(uuid())
+  authorId                 String                      @map("author_id")
+  author                   ArticleAuthor               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  kode_artikel             String                      @unique @map("kode_artikel")
+  penempatan_bagian        String                      @map("penempatan_bagian") // TRENDING_NOW | FEATURED_ARTICLE | DASHBOARD_PREVIEW
+  label_kategori           String                      @map("label_kategori") // U-LET_UPDATE | FINANCIAL_INSIGHT | SECURITY_NOTES | SMART_HABIT | FINANCIAL_BASICS | SUBSCRIPTION
+  nama_kategori_tampil     String                      @map("nama_kategori_tampil") // U-LET UPDATE, FINANCIAL INSIGHT, dll
+  jenis_konten             String                      @map("jenis_konten") // Berita | Dasar keuangan | Tips praktis | Checklist
+  estimasi_waktu_baca_menit Int                        @default(3) @map("estimasi_waktu_baca_menit")
+  judul_artikel            String                      @map("judul_artikel")
+  ringkasan_singkat        String                      @map("ringkasan_singkat")
+  isi_artikel_lengkap      String                      @map("isi_artikel_lengkap")
+  url_gambar_sampul        String?                     @map("url_gambar_sampul")
+  alt_gambar               String?                     @map("alt_gambar")
+  kredit_gambar            String?                     @map("kredit_gambar")
+  tampil_di_dashboard      Boolean                     @default(false) @map("tampil_di_dashboard")
+  urutan_tampil            Int                         @default(0) @map("urutan_tampil")
+  status_publikasi         String                      @default("PUBLISHED") @map("status_publikasi") // DRAFT | PUBLISHED | ARCHIVED
+  nama_penulis_cms         String                      @map("nama_penulis_cms")
+  waktu_publikasi          DateTime                    @default(now()) @map("waktu_publikasi")
+  waktu_diperbarui         DateTime                    @updatedAt @map("waktu_diperbarui")
+  paragraphs               FinancialArticleParagraph[]
+  readLogs                 UserArticleReadLog[]
+
+  @@map("financial_articles")
+}
+
+// Normalisasi 1NF isi paragraf artikel (US-22)
+model FinancialArticleParagraph {
+  id              String           @id @default(uuid())
+  articleId       String           @map("article_id")
+  article         FinancialArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  urutan_paragraf Int              @map("urutan_paragraf")
+  isi_paragraf    String           @map("isi_paragraf")
+
+  @@unique([articleId, urutan_paragraf])
+  @@map("financial_article_paragraphs")
+}
+
+// Tabel user_article_read_logs (US-22 — Log Aktivitas Pembacaan Artikel Pengguna)
+model UserArticleReadLog {
+  id            String           @id @default(uuid())
+  userId        String           @map("user_id")
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  articleId     String           @map("article_id")
+  article       FinancialArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  sumber_akses  String           @map("sumber_akses") // DASHBOARD_PREVIEW | TRENDING_NOW_CAROUSEL | FEATURED_ARTICLE_LIST
+  waktu_dibuka  DateTime         @default(now()) @map("waktu_dibuka")
+  waktu_ditutup DateTime?        @map("waktu_ditutup")
+
+  @@map("user_article_read_logs")
 }

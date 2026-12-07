@@ -23,6 +23,16 @@ export function formatPhoneDisplay(phone?: string | null): string {
   return ["+62", p1, p2, p3].filter(Boolean).join(" ");
 }
 
+export function formatMaskedPhoneDisplay(
+  phone?: string | null,
+  visibleDigits = 4
+): string {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return "-";
+  if (digits.length <= visibleDigits) return digits;
+  return `•••• ${digits.slice(-visibleDigits)}`;
+}
+
 export function formatDateLabel(value?: string | null, withTime = false): string {
   if (!value) return "-";
   const d = new Date(value);

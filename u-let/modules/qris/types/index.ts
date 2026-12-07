@@ -12,6 +12,7 @@ export interface QrisMerchantPayload {
   acquirer: string;
   city: string;
   billAmount: number;
+  hasEmbeddedAmount?: boolean;
   rawPayload?: string;
   metodePemindaian?: "LIVE_CAMERA" | "GALLERY_UPLOAD" | "DEMO_SCAN";
 }

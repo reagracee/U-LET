@@ -179,13 +179,18 @@ export class BudgetService {
     const addExpense = (
       categoryRaw: string | null | undefined,
       amount: number,
-      refKey?: string | null
+      refKeys?: string | Array<string | null | undefined> | null
     ) => {
       const cleanAmt = Math.round(Number(amount) || 0);
       if (cleanAmt <= 0) return;
-      if (refKey) {
-        if (seenTransactionRefs.has(refKey)) return;
-        seenTransactionRefs.add(refKey);
+      const keys = Array.isArray(refKeys)
+        ? refKeys.filter((k): k is string => Boolean(k))
+        : refKeys
+        ? [refKeys]
+        : [];
+      if (keys.some((k) => seenTransactionRefs.has(k))) return;
+      for (const k of keys) {
+        seenTransactionRefs.add(k);
       }
       const catName = normalizeCategoryName(categoryRaw, knownCategoryNames);
       spentByCategory.set(catName, (spentByCategory.get(catName) || 0) + cleanAmt);
@@ -199,6 +204,8 @@ export class BudgetService {
       transferTxs,
       pulsaTxs,
       dataPackageTxs,
+      gameTopupTxs,
+      plnTxs,
       splitBillPayments,
     ] = await Promise.all([
       prisma.budgetExpenseRecord.findMany({
@@ -263,6 +270,30 @@ export class BudgetService {
           total_pembayaran: true,
         },
       }),
+      prisma.gameTopupTransaction.findMany({
+        where: {
+          userId,
+          status_transaksi: "SUCCESS",
+          waktu_transaksi: { gte: startRange, lte: endRange },
+        },
+        select: {
+          id: true,
+          kode_referensi_transaksi: true,
+          total_pembayaran: true,
+        },
+      }),
+      prisma.plnTransaction.findMany({
+        where: {
+          userId,
+          status_transaksi: "SUCCESS",
+          waktu_transaksi: { gte: startRange, lte: endRange },
+        },
+        select: {
+          id: true,
+          kode_referensi_transaksi: true,
+          total_pembayaran: true,
+        },
+      }),
       prisma.splitBillPayment.findMany({
         where: {
           payerUserId: userId,
@@ -277,40 +308,48 @@ export class BudgetService {
       }),
     ]);
 
-    // 1. Proses source transactions aktual terlebih dahulu (mendaftarkan refKey unik)
+    // 1. Proses source transactions aktual terlebih dahulu (mendaftarkan semua refKey unik)
     for (const q of qrisTxs) {
-      addExpense(
-        q.kategori_transaksi,
-        q.total_bayar_akhir,
-        q.kode_transaksi_unik || q.id
-      );
+      addExpense(q.kategori_transaksi, q.total_bayar_akhir, [
+        q.kode_transaksi_unik,
+        q.id,
+      ]);
     }
     for (const t of transferTxs) {
-      addExpense(
-        t.kategori_transaksi,
-        t.nominal_transfer,
-        t.kode_referensi_transaksi || t.id
-      );
+      addExpense(t.kategori_transaksi, t.nominal_transfer, [
+        t.kode_referensi_transaksi,
+        t.id,
+      ]);
     }
     for (const p of pulsaTxs) {
-      addExpense(
-        "Tagihan",
-        p.total_pembayaran,
-        p.kode_referensi_transaksi || p.id
-      );
+      addExpense("Tagihan", p.total_pembayaran, [
+        p.kode_referensi_transaksi,
+        p.id,
+      ]);
     }
     for (const d of dataPackageTxs) {
-      addExpense(
-        "Tagihan",
-        d.total_pembayaran,
-        d.kode_referensi_transaksi || d.id
-      );
+      addExpense("Tagihan", d.total_pembayaran, [
+        d.kode_referensi_transaksi,
+        d.id,
+      ]);
+    }
+    for (const g of gameTopupTxs) {
+      addExpense("Gaya Hidup & Hiburan", g.total_pembayaran, [
+        g.kode_referensi_transaksi,
+        g.id,
+      ]);
+    }
+    for (const pln of plnTxs) {
+      addExpense("Tagihan", pln.total_pembayaran, [
+        pln.kode_referensi_transaksi,
+        pln.id,
+      ]);
     }
     for (const s of splitBillPayments) {
       addExpense(
         s.splitBill?.kategori_transaksi || "Sosial & Keluarga",
         s.nominal_bayar,
-        s.nomor_referensi || s.id
+        [s.nomor_referensi, s.id]
       );
     }
 
@@ -720,71 +759,89 @@ export class BudgetService {
       realActivity.spentByCategory.values()
     ).reduce((sum, val) => sum + val, 0);
 
-    await prisma.$transaction(async (tx) => {
-      let budget = await tx.userBudget.findFirst({
-        where: {
-          userId: user.id,
-          periode_anggaran: input.periode,
-          tanggal_mulai: {
-            gte: new Date(startRange.getTime() - 8 * 3600 * 1000),
-            lte: endRange,
-          },
-        },
-      });
-
-      if (!budget) {
-        budget = await tx.userBudget.create({
-          data: {
+    await prisma.$transaction(
+      async (tx) => {
+        let budget = await tx.userBudget.findFirst({
+          where: {
             userId: user.id,
             periode_anggaran: input.periode,
-            total_anggaran: input.totalAnggaran,
-            total_terpakai: actualTotalSpent,
-            sisa_anggaran: input.totalAnggaran - actualTotalSpent,
-            tanggal_mulai: startRange,
-            tanggal_selesai: endRange,
-            status_aktif: true,
-          },
-        });
-      } else {
-        await tx.userBudget.update({
-          where: { id: budget.id },
-          data: {
-            total_anggaran: input.totalAnggaran,
-            total_terpakai: actualTotalSpent,
-            sisa_anggaran: input.totalAnggaran - actualTotalSpent,
-            waktu_diperbarui: new Date(),
-          },
-        });
-      }
-
-      for (const item of input.allocations) {
-        const realSpent =
-          realActivity.spentByCategory.get(item.namaKategori) || 0;
-        const sisa = item.nominalAlokasi - realSpent;
-        const persentase =
-          item.nominalAlokasi > 0 ? (realSpent / item.nominalAlokasi) * 100 : 0;
-
-        const existingAlloc = await tx.budgetCategoryAllocation.findFirst({
-          where: {
-            budgetId: budget.id,
-            categoryId: item.categoryId,
+            tanggal_mulai: {
+              gte: new Date(startRange.getTime() - 8 * 3600 * 1000),
+              lte: endRange,
+            },
           },
         });
 
-        if (existingAlloc) {
-          await tx.budgetCategoryAllocation.update({
-            where: { id: existingAlloc.id },
+        const now = new Date();
+
+        if (!budget) {
+          budget = await tx.userBudget.create({
             data: {
-              nominal_alokasi: item.nominalAlokasi,
-              nominal_terpakai: realSpent,
-              sisa_kategori: sisa,
-              persentase_penggunaan: persentase,
-              waktu_diperbarui: new Date(),
+              userId: user.id,
+              periode_anggaran: input.periode,
+              total_anggaran: input.totalAnggaran,
+              total_terpakai: actualTotalSpent,
+              sisa_anggaran: input.totalAnggaran - actualTotalSpent,
+              tanggal_mulai: startRange,
+              tanggal_selesai: endRange,
+              status_aktif: true,
             },
           });
         } else {
-          await tx.budgetCategoryAllocation.create({
+          await tx.userBudget.update({
+            where: { id: budget.id },
             data: {
+              total_anggaran: input.totalAnggaran,
+              total_terpakai: actualTotalSpent,
+              sisa_anggaran: input.totalAnggaran - actualTotalSpent,
+              waktu_diperbarui: now,
+            },
+          });
+        }
+
+        const existingAllocations = await tx.budgetCategoryAllocation.findMany({
+          where: { budgetId: budget.id },
+        });
+        const existingByCategoryId = new Map(
+          existingAllocations.map((a) => [a.categoryId, a])
+        );
+
+        const updateOps: Array<Promise<unknown>> = [];
+        const toCreate: Array<{
+          budgetId: string;
+          userId: string;
+          categoryId: string;
+          nominal_alokasi: number;
+          nominal_terpakai: number;
+          sisa_kategori: number;
+          persentase_penggunaan: number;
+        }> = [];
+
+        for (const item of input.allocations) {
+          const realSpent =
+            realActivity.spentByCategory.get(item.namaKategori) || 0;
+          const sisa = item.nominalAlokasi - realSpent;
+          const persentase =
+            item.nominalAlokasi > 0
+              ? (realSpent / item.nominalAlokasi) * 100
+              : 0;
+
+          const existingAlloc = existingByCategoryId.get(item.categoryId);
+          if (existingAlloc) {
+            updateOps.push(
+              tx.budgetCategoryAllocation.update({
+                where: { id: existingAlloc.id },
+                data: {
+                  nominal_alokasi: item.nominalAlokasi,
+                  nominal_terpakai: realSpent,
+                  sisa_kategori: sisa,
+                  persentase_penggunaan: persentase,
+                  waktu_diperbarui: now,
+                },
+              })
+            );
+          } else {
+            toCreate.push({
               budgetId: budget.id,
               userId: user.id,
               categoryId: item.categoryId,
@@ -792,11 +849,19 @@ export class BudgetService {
               nominal_terpakai: realSpent,
               sisa_kategori: sisa,
               persentase_penggunaan: persentase,
-            },
-          });
+            });
+          }
         }
-      }
-    });
+
+        if (updateOps.length > 0) {
+          await Promise.all(updateOps);
+        }
+        if (toCreate.length > 0) {
+          await tx.budgetCategoryAllocation.createMany({ data: toCreate });
+        }
+      },
+      { maxWait: 10000, timeout: 30000 }
+    );
 
     return this.getSmartBudgetData(user.id, {
       periode: input.periode,

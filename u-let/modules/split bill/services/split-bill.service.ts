@@ -1,11 +1,16 @@
 import bcrypt from "bcryptjs";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/db/client";
 import {
   isDemoAccount,
-  maskAccountNumber,
   normalizeToPlus62,
   toLocalPhoneDigits,
 } from "@/lib/user-helpers";
+import {
+  debitFundingSourceInTx,
+  getUnifiedFundingSources,
+} from "@/lib/funding-sources.service";
+import { syncExpenseToActiveBudgetsInTx } from "@/lib/budget-sync.service";
 import {
   ensureSplitBillContacts,
   seedSplitBillsForDemo,
@@ -24,23 +29,9 @@ import {
   SplitBillItem,
   SplitBillMemberPaymentStatus,
   SplitBillReceiptData,
-  SplitBillSourceId,
   SplitBillStatus,
   SplitBillUserRef,
 } from "../types";
-
-const SOURCE_DEFINITIONS: Array<{
-  id: SplitBillSourceId;
-  name: string;
-  demoAccount: string;
-  demoBalance: number;
-}> = [
-  { id: "ulet", name: "U-LET", demoAccount: "Dompet U-LET", demoBalance: 350000 },
-  { id: "gopay", name: "GoPay", demoAccount: "•••• 2841", demoBalance: 420500 },
-  { id: "ovo", name: "OVO", demoAccount: "•••• 0912", demoBalance: 255000 },
-  { id: "dana", name: "DANA", demoAccount: "•••• 7620", demoBalance: 625000 },
-  { id: "shopee", name: "ShopeePay", demoAccount: "•••• 4438", demoBalance: 149500 },
-];
 
 export function formatIndonesianPhoneDisplay(phone?: string | null): string {
   const digits = String(phone || "").replace(/\D/g, "");
@@ -62,7 +53,22 @@ function generateReceiptCode(): string {
   return `SB${stamp}${rand}`;
 }
 
-function serializeSplitBill(bill: any): SplitBillItem {
+const splitBillWithRelations = {
+  creator: { select: { id: true, nama: true, nomor_hp: true } },
+  members: {
+    include: {
+      member: { select: { id: true, nama: true, nomor_hp: true } },
+      payment: true,
+    },
+    orderBy: [{ apakah_pembuat: "desc" as const }, { createdAt: "asc" as const }],
+  },
+} satisfies Prisma.SplitBillInclude;
+
+type SplitBillWithRelations = Prisma.SplitBillGetPayload<{
+  include: typeof splitBillWithRelations;
+}>;
+
+function serializeSplitBill(bill: SplitBillWithRelations): SplitBillItem {
   return {
     id: bill.id,
     kodeStruk: bill.kode_struk_split,
@@ -86,7 +92,7 @@ function serializeSplitBill(bill: any): SplitBillItem {
       name: bill.creator.nama || "Pengguna U-LET",
       phone: normalizeToPlus62(bill.creator.nomor_hp || ""),
     },
-    members: (bill.members || []).map((m: any) => {
+    members: (bill.members || []).map((m: SplitBillWithRelations["members"][number]) => {
       const status = (m.status_pembayaran as SplitBillMemberPaymentStatus) || "UNPAID";
       const refunded = status === "REFUNDED" || m.payment?.status_transaksi === "REFUNDED";
       const paid = status === "PAID" || refunded;
@@ -161,13 +167,29 @@ export class SplitBillService {
   /**
    * Cari pengguna U-LET terdaftar berdasarkan nama atau nomor telepon (+62 / 08)
    */
+  /**
+   * Cari pengguna U-LET terdaftar hanya berdasarkan nomor telepon (minimal 10-12 digit)
+   */
   static async searchContacts(
     userId?: string,
     query?: string
   ): Promise<SplitBillUserRef[]> {
-    const user = await this.resolveUser(userId);
-    await ensureSplitBillContacts();
+    const rawDigits = String(query || "").trim().replace(/\D/g, "");
+    if (rawDigits.length < 10) {
+      return [];
+    }
 
+    const localQuery = rawDigits.startsWith("62")
+      ? `0${rawDigits.slice(2)}`
+      : rawDigits.startsWith("0")
+      ? rawDigits
+      : `0${rawDigits}`;
+
+    if (localQuery.length < 10 || localQuery.length > 12) {
+      return [];
+    }
+
+    const user = await this.resolveUser(userId);
     const allUsers = await prisma.user.findMany({
       where: {
         id: { not: user.id },
@@ -175,55 +197,40 @@ export class SplitBillService {
       select: {
         id: true,
         nama: true,
-        email: true,
         nomor_hp: true,
       },
       orderBy: { nama: "asc" },
     });
 
-    const trimmed = String(query || "").trim().toLowerCase();
-    const qDigits = trimmed.replace(/\D/g, "");
-    const qStripped = qDigits.startsWith("62")
-      ? qDigits.slice(2)
-      : qDigits.startsWith("0")
-      ? qDigits.slice(1)
-      : qDigits;
+    let candidateUsers = allUsers;
+    if (candidateUsers.length === 0) {
+      await ensureSplitBillContacts();
+      candidateUsers = await prisma.user.findMany({
+        where: {
+          id: { not: user.id },
+        },
+        select: {
+          id: true,
+          nama: true,
+          nomor_hp: true,
+        },
+        orderBy: { nama: "asc" },
+      });
+    }
 
-    const filtered = !trimmed
-      ? allUsers
-      : allUsers.filter((u) => {
-          const nameLower = (u.nama || "").toLowerCase();
-          const emailLower = (u.email || "").toLowerCase();
-          if (nameLower.includes(trimmed) || emailLower.includes(trimmed)) {
-            return true;
-          }
-          if (!qDigits) return false;
-          const plus62 = normalizeToPlus62(u.nomor_hp || "").replace(/\D/g, "");
-          const local = toLocalPhoneDigits(u.nomor_hp || "").replace(/\D/g, "");
-          const bare = local.startsWith("0") ? local.slice(1) : local;
-          return (
-            plus62.includes(qDigits) ||
-            local.includes(qDigits) ||
-            (qStripped.length > 0 && bare.includes(qStripped))
-          );
-        });
+    const filtered = candidateUsers.filter((u) => {
+      const userLocal = toLocalPhoneDigits(u.nomor_hp || "").replace(/\D/g, "");
+      if (!userLocal) return false;
+      return userLocal === localQuery || userLocal.startsWith(localQuery);
+    });
 
     const ranked = filtered.sort((a, b) => {
-      const aName = a.nama || "";
-      const bName = b.nama || "";
-      if (!trimmed) return aName.localeCompare(bName);
-      const aStarts =
-        aName.toLowerCase().startsWith(trimmed) ||
-        (qDigits.length > 0 &&
-          (normalizeToPlus62(a.nomor_hp || "").replace(/\D/g, "").startsWith(qDigits) ||
-            toLocalPhoneDigits(a.nomor_hp || "").replace(/\D/g, "").startsWith(qDigits)));
-      const bStarts =
-        bName.toLowerCase().startsWith(trimmed) ||
-        (qDigits.length > 0 &&
-          (normalizeToPlus62(b.nomor_hp || "").replace(/\D/g, "").startsWith(qDigits) ||
-            toLocalPhoneDigits(b.nomor_hp || "").replace(/\D/g, "").startsWith(qDigits)));
-      if (aStarts !== bStarts) return aStarts ? -1 : 1;
-      return aName.localeCompare(bName);
+      const aLocal = toLocalPhoneDigits(a.nomor_hp || "").replace(/\D/g, "");
+      const bLocal = toLocalPhoneDigits(b.nomor_hp || "").replace(/\D/g, "");
+      const aExact = aLocal === localQuery;
+      const bExact = bLocal === localQuery;
+      if (aExact !== bExact) return aExact ? -1 : 1;
+      return (a.nama || "").localeCompare(b.nama || "");
     });
 
     return ranked.slice(0, 20).map((u) => ({
@@ -234,73 +241,28 @@ export class SplitBillService {
   }
 
   /**
-   * Ambil daftar sumber dana yang diizinkan di Split Bill (U-LET, GoPay, OVO, DANA, ShopeePay)
+   * Ambil daftar sumber dana yang tersedia di Split Bill (U-LET + seluruh akun tertaut aktif di DB)
    */
   static async getFundingSources(userId?: string): Promise<SplitBillFundingSource[]> {
     const user = await this.resolveUser(userId);
-    const isDemo = isDemoAccount(user);
+    const { internalWallet, connections } = await getUnifiedFundingSources(user.id);
 
-    let internalWallet = await prisma.uletInternalWallet.findUnique({
-      where: { userId: user.id },
-    });
-    if (!internalWallet) {
-      internalWallet = await prisma.uletInternalWallet.create({
-        data: {
-          userId: user.id,
-          saldo_aktif: isDemo ? 350000 : 0,
-        },
-      });
-    }
-
-    const dbConnections = await prisma.userEwalletConnection.findMany({
-      where: {
-        userId: user.id,
-        status_koneksi: "CONNECTED",
+    return [
+      {
+        id: "ulet",
+        name: "U-LET",
+        account: "Dompet U-LET",
+        balance: Math.round(internalWallet.saldo_aktif),
+        connected: true,
       },
-      include: { provider: true },
-    });
-
-    const byCode = new Map<string, (typeof dbConnections)[number]>();
-    for (const conn of dbConnections) {
-      const code = conn.provider.kode_provider.toLowerCase();
-      byCode.set(code, conn);
-      byCode.set(conn.provider.nama_provider.toLowerCase(), conn);
-    }
-
-    return SOURCE_DEFINITIONS.map((def) => {
-      if (def.id === "ulet") {
-        return {
-          id: "ulet",
-          name: "U-LET",
-          account: "Dompet U-LET",
-          balance: Math.round(internalWallet!.saldo_aktif),
-          connected: true,
-        };
-      }
-
-      const conn =
-        byCode.get(def.id) ||
-        byCode.get(def.name.toLowerCase()) ||
-        (def.id === "shopee" ? byCode.get("shopeepay") : undefined);
-
-      if (conn) {
-        return {
-          id: def.id,
-          name: def.name,
-          account: maskAccountNumber(conn.nomor_akun_ewallet),
-          balance: Math.round(conn.saldo_terkini),
-          connected: true,
-        };
-      }
-
-      return {
-        id: def.id,
-        name: def.name,
-        account: isDemo ? def.demoAccount : "Belum tertaut",
-        balance: isDemo ? def.demoBalance : 0,
-        connected: isDemo,
-      };
-    });
+      ...connections.map((conn) => ({
+        id: conn.id,
+        name: conn.name,
+        account: conn.account,
+        balance: conn.balance,
+        connected: true,
+      })),
+    ];
   }
 
   /**
@@ -424,55 +386,38 @@ export class SplitBillService {
       validated.divisionMethod ||
       (matchesEqualSplit ? "EQUAL_SPLIT" : "CUSTOM_MANUAL");
 
-    const created = await prisma.$transaction(async (tx) => {
-      const bill = await tx.splitBill.create({
-        data: {
-          creatorUserId: creator.id,
-          kode_struk_split: generateReceiptCode(),
-          nama_tagihan: validated.title,
-          total_nominal_tagihan: validated.total,
-          kategori_transaksi: validated.category,
-          keterangan: validated.note || null,
-          foto_tagihan_url: validated.image || null,
-          jumlah_anggota: count,
-          metode_pembagian: divisionMethod,
-          selisih_pembulatan: divisionMethod === "EQUAL_SPLIT" ? roundingDiff : 0,
-          status_split_bill: "ACTIVE",
+    const created = await prisma.splitBill.create({
+      data: {
+        creatorUserId: creator.id,
+        kode_struk_split: generateReceiptCode(),
+        nama_tagihan: validated.title,
+        total_nominal_tagihan: validated.total,
+        kategori_transaksi: validated.category,
+        keterangan: validated.note || null,
+        foto_tagihan_url: validated.image || null,
+        jumlah_anggota: count,
+        metode_pembagian: divisionMethod,
+        selisih_pembulatan: divisionMethod === "EQUAL_SPLIT" ? roundingDiff : 0,
+        status_split_bill: "ACTIVE",
+        members: {
+          create: orderedMembers.map((m, i) => {
+            const isCreatorMember = m.userId === creator.id;
+            const expectedEqual = baseShare + (i < roundingDiff ? 1 : 0);
+            const adjustment =
+              divisionMethod === "EQUAL_SPLIT" ? expectedEqual - baseShare : 0;
+
+            return {
+              memberUserId: m.userId,
+              apakah_pembuat: isCreatorMember,
+              metode_penambahan: isCreatorMember ? "CREATOR_SELF" : m.addMethod,
+              nominal_kewajiban: m.share,
+              penyesuaian_pembulatan: adjustment,
+              status_pembayaran: isCreatorMember ? "CREATOR" : "UNPAID",
+            };
+          }),
         },
-      });
-
-      for (let i = 0; i < orderedMembers.length; i++) {
-        const m = orderedMembers[i];
-        const isCreatorMember = m.userId === creator.id;
-        const expectedEqual = baseShare + (i < roundingDiff ? 1 : 0);
-        const adjustment = divisionMethod === "EQUAL_SPLIT" ? expectedEqual - baseShare : 0;
-
-        await tx.splitBillMember.create({
-          data: {
-            splitBillId: bill.id,
-            memberUserId: m.userId,
-            apakah_pembuat: isCreatorMember,
-            metode_penambahan: isCreatorMember ? "CREATOR_SELF" : m.addMethod,
-            nominal_kewajiban: m.share,
-            penyesuaian_pembulatan: adjustment,
-            status_pembayaran: isCreatorMember ? "CREATOR" : "UNPAID",
-          },
-        });
-      }
-
-      return tx.splitBill.findUniqueOrThrow({
-        where: { id: bill.id },
-        include: {
-          creator: { select: { id: true, nama: true, nomor_hp: true } },
-          members: {
-            include: {
-              member: { select: { id: true, nama: true, nomor_hp: true } },
-              payment: true,
-            },
-            orderBy: [{ apakah_pembuat: "desc" }, { createdAt: "asc" }],
-          },
-        },
-      });
+      },
+      include: splitBillWithRelations,
     });
 
     return serializeSplitBill(created);
@@ -560,236 +505,116 @@ export class SplitBillService {
       };
     }
 
-    const updatedBill = await prisma.$transaction(async (tx) => {
-      // 1. Potong saldo sumber dana terpilih milik pembayar
-      if (selectedSource.id === "ulet") {
-        const wallet = await tx.uletInternalWallet.findUnique({
-          where: { userId: payer.id },
-        });
-        if (!wallet || wallet.saldo_aktif < due) {
-          throw new Error("Saldo tidak mencukupi untuk bagian tagihan ini.");
-        }
-        await tx.uletInternalWallet.update({
-          where: { userId: payer.id },
-          data: { saldo_aktif: wallet.saldo_aktif - due },
-        });
-      } else {
-        const providerAliases = [
+    await prisma.$transaction(
+      async (tx) => {
+        // 1. Potong saldo sumber dana terpilih milik pembayar dari database
+        await debitFundingSourceInTx(
+          tx,
+          payer.id,
           selectedSource.id,
           selectedSource.name,
-          ...(selectedSource.id === "shopee" ? ["SHOPEEPAY"] : []),
-        ];
-        const conn = await tx.userEwalletConnection.findFirst({
-          where: {
-            userId: payer.id,
-            status_koneksi: "CONNECTED",
-            provider: {
-              OR: providerAliases.flatMap((alias) => [
-                { kode_provider: { equals: alias, mode: "insensitive" } },
-                { nama_provider: { equals: alias, mode: "insensitive" } },
-              ]),
-            },
-          },
-          include: { provider: true },
-        });
+          due,
+          paidAt
+        );
 
-        if (conn) {
-          if (conn.saldo_terkini < due) {
-            throw new Error("Saldo tidak mencukupi untuk bagian tagihan ini.");
-          }
-          await tx.userEwalletConnection.update({
-            where: { id: conn.id },
-            data: {
-              saldo_terkini: conn.saldo_terkini - due,
-              waktu_sinkronisasi_terakhir: paidAt,
-            },
-          });
-        } else if (isDemo) {
-          // Ensure a persistent connection row exists for demo fallback so balances persist across reloads
-          let provider = await tx.supportedEwalletProvider.findFirst({
-            where: {
-              OR: [
-                { kode_provider: selectedSource.id.toUpperCase() },
-                { nama_provider: selectedSource.name },
-              ],
-            },
-          });
-          if (!provider) {
-            provider = await tx.supportedEwalletProvider.create({
-              data: {
-                kode_provider: selectedSource.id.toUpperCase(),
-                nama_provider: selectedSource.name,
-                kategori: "E-WALLET",
-                status_layanan_aktif: true,
-              },
-            });
-          }
-          await tx.userEwalletConnection.create({
-            data: {
-              userId: payer.id,
-              providerId: provider.id,
-              nomor_akun_ewallet: selectedSource.account.replace(/\D/g, "") || "0000",
-              status_koneksi: "CONNECTED",
-              saldo_terkini: Math.max(0, selectedSource.balance - due),
-              waktu_sinkronisasi_terakhir: paidAt,
-            },
+        // 2. Kredit saldo U-LET pembuat tagihan
+        const creatorWallet = await tx.uletInternalWallet.findUnique({
+          where: { userId: bill.creatorUserId },
+        });
+        if (creatorWallet) {
+          await tx.uletInternalWallet.update({
+            where: { userId: bill.creatorUserId },
+            data: { saldo_aktif: creatorWallet.saldo_aktif + due },
           });
         } else {
-          throw new Error("Sumber dana terpilih belum tertaut di akun Anda.");
-        }
-      }
-
-      // 2. Kredit saldo U-LET pembuat tagihan
-      const creatorWallet = await tx.uletInternalWallet.findUnique({
-        where: { userId: bill.creatorUserId },
-      });
-      if (creatorWallet) {
-        await tx.uletInternalWallet.update({
-          where: { userId: bill.creatorUserId },
-          data: { saldo_aktif: creatorWallet.saldo_aktif + due },
-        });
-      } else {
-        await tx.uletInternalWallet.create({
-          data: { userId: bill.creatorUserId, saldo_aktif: due },
-        });
-      }
-
-      // 3. Tandai anggota sebagai PAID & buat SplitBillPayment
-      await tx.splitBillMember.update({
-        where: { id: member.id },
-        data: {
-          status_pembayaran: "PAID",
-          waktu_pelunasan: paidAt,
-        },
-      });
-
-      await tx.splitBillPayment.create({
-        data: {
-          splitBillId: bill.id,
-          splitBillMemberId: member.id,
-          payerUserId: payer.id,
-          source_id: selectedSource.id,
-          source_name: selectedSource.name,
-          nominal_bayar: due,
-          nomor_referensi: reference,
-          status_transaksi: "SUCCESS",
-          waktu_bayar: paidAt,
-        },
-      });
-
-      // 4. Refresh status Split Bill (SETTLED jika semua anggota eksternal sudah PAID)
-      const latestMembers = await tx.splitBillMember.findMany({
-        where: { splitBillId: bill.id, apakah_pembuat: false },
-      });
-      const allPaid =
-        latestMembers.length > 0 &&
-        latestMembers.every((m) => m.status_pembayaran === "PAID");
-
-      if (allPaid) {
-        await tx.splitBill.update({
-          where: { id: bill.id },
-          data: { status_split_bill: "SETTLED" },
-        });
-      }
-
-      // 5. Catat ke DashboardRecentActivity untuk pembayar & pembuat
-      await tx.dashboardRecentActivity.create({
-        data: {
-          userId: payer.id,
-          jenis_transaksi: "SPLIT_BILL",
-          metode_atau_tujuan: `Split Bill · ${bill.nama_tagihan} (${selectedSource.name})`,
-          nominal: due,
-          arah_arus_dana: "OUT",
-          transaction_id: reference,
-        },
-      });
-
-      await tx.dashboardRecentActivity.create({
-        data: {
-          userId: bill.creatorUserId,
-          jenis_transaksi: "SPLIT_BILL_MASUK",
-          metode_atau_tujuan: `Split Bill dari ${payer.nama} (${bill.nama_tagihan})`,
-          nominal: due,
-          arah_arus_dana: "IN",
-          transaction_id: reference,
-        },
-      });
-
-      // 6. Sinkronkan Smart Budgeting jika pembayar memiliki budget aktif
-      const budget = await tx.userBudget.findFirst({
-        where: {
-          userId: payer.id,
-          status_aktif: true,
-          tanggal_mulai: { lte: paidAt },
-          tanggal_selesai: { gte: paidAt },
-        },
-        include: {
-          allocations: {
-            include: { category: true },
-          },
-        },
-      });
-      if (budget) {
-        const matchingAlloc = budget.allocations.find(
-          (a) => a.category.nama_kategori === bill.kategori_transaksi
-        );
-        await tx.budgetExpenseRecord.create({
-          data: {
-            budgetId: budget.id,
-            allocationId: matchingAlloc?.id || null,
-            userId: payer.id,
-            transaction_id: reference,
-            sumber_pencatatan: "AUTO_ULET_TRANSACTION",
-            judul_pengeluaran: `Split Bill: ${bill.nama_tagihan}`,
-            nominal_pengeluaran: due,
-            dikategorikan_otomatis: true,
-            status_transaksi: "SUCCESS",
-            waktu_transaksi: paidAt,
-          },
-        });
-        await tx.userBudget.update({
-          where: { id: budget.id },
-          data: {
-            total_terpakai: budget.total_terpakai + due,
-            sisa_anggaran: budget.sisa_anggaran - due,
-          },
-        });
-        if (matchingAlloc) {
-          const nextSpent = matchingAlloc.nominal_terpakai + due;
-          const nextPct =
-            matchingAlloc.nominal_alokasi > 0
-              ? Math.round((nextSpent / matchingAlloc.nominal_alokasi) * 100)
-              : 0;
-          await tx.budgetCategoryAllocation.update({
-            where: { id: matchingAlloc.id },
-            data: {
-              nominal_terpakai: nextSpent,
-              sisa_kategori: matchingAlloc.nominal_alokasi - nextSpent,
-              persentase_penggunaan: nextPct,
-            },
+          await tx.uletInternalWallet.create({
+            data: { userId: bill.creatorUserId, saldo_aktif: due },
           });
         }
-      }
 
-      return tx.splitBill.findUniqueOrThrow({
-        where: { id: bill.id },
-        include: {
-          creator: { select: { id: true, nama: true, nomor_hp: true } },
-          members: {
-            include: {
-              member: { select: { id: true, nama: true, nomor_hp: true } },
-              payment: true,
-            },
-            orderBy: [{ apakah_pembuat: "desc" }, { createdAt: "asc" }],
+        // 3. Tandai anggota sebagai PAID & buat SplitBillPayment
+        await tx.splitBillMember.update({
+          where: { id: member.id },
+          data: {
+            status_pembayaran: "PAID",
+            waktu_pelunasan: paidAt,
           },
-        },
-      });
-    });
+        });
 
-    // Sinkronkan saldo dashboard pembayar dan penerima dana (pembuat) secara nyata
-    await Promise.all([
+        await tx.splitBillPayment.create({
+          data: {
+            splitBillId: bill.id,
+            splitBillMemberId: member.id,
+            payerUserId: payer.id,
+            source_id: selectedSource.id,
+            source_name: selectedSource.name,
+            nominal_bayar: due,
+            nomor_referensi: reference,
+            status_transaksi: "SUCCESS",
+            waktu_bayar: paidAt,
+          },
+        });
+
+        // 4. Refresh status Split Bill (SETTLED jika semua anggota eksternal sudah PAID)
+        const remainingUnpaidCount = await tx.splitBillMember.count({
+          where: {
+            splitBillId: bill.id,
+            apakah_pembuat: false,
+            status_pembayaran: { not: "PAID" },
+          },
+        });
+
+        if (remainingUnpaidCount === 0) {
+          await tx.splitBill.update({
+            where: { id: bill.id },
+            data: { status_split_bill: "SETTLED" },
+          });
+        }
+
+        // 5. Catat ke DashboardRecentActivity untuk pembayar & pembuat dalam satu batch
+        await tx.dashboardRecentActivity.createMany({
+          data: [
+            {
+              userId: payer.id,
+              jenis_transaksi: "SPLIT_BILL",
+              metode_atau_tujuan: `Split Bill · ${bill.nama_tagihan} (${selectedSource.name})`,
+              nominal: due,
+              arah_arus_dana: "OUT",
+              transaction_id: reference,
+            },
+            {
+              userId: bill.creatorUserId,
+              jenis_transaksi: "SPLIT_BILL_MASUK",
+              metode_atau_tujuan: `Split Bill dari ${payer.nama} (${bill.nama_tagihan})`,
+              nominal: due,
+              arah_arus_dana: "IN",
+              transaction_id: reference,
+            },
+          ],
+        });
+
+        // 6. Sinkronkan ke semua Smart Budgeting aktif milik pembayar
+        await syncExpenseToActiveBudgetsInTx(tx, {
+          userId: payer.id,
+          transactionRef: reference,
+          title: `Split Bill: ${bill.nama_tagihan}`,
+          categoryName: bill.kategori_transaksi,
+          amount: due,
+          occurredAt: paidAt,
+          autoCategorized: true,
+        });
+      },
+      { maxWait: 10000, timeout: 30000 }
+    );
+
+    // Sinkronkan saldo & ambil state terbaru Split Bill di luar transaksi agar bebas timeout
+    const [, , updatedBill] = await Promise.all([
       DashboardService.syncBalance(payer.id),
       DashboardService.syncBalance(bill.creatorUserId),
+      prisma.splitBill.findUniqueOrThrow({
+        where: { id: bill.id },
+        include: splitBillWithRelations,
+      }),
     ]);
 
     return {
@@ -846,108 +671,107 @@ export class SplitBillService {
     const now = new Date();
     const refundedUserIds = new Set<string>();
 
-    const updated = await prisma.$transaction(async (tx) => {
-      await tx.splitBill.update({
-        where: { id: bill.id },
-        data: {
-          status_split_bill: "CANCELLED",
-          dibatalkan_oleh_user_id: requester.id,
-          waktu_dibatalkan: now,
-        },
-      });
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.splitBill.update({
+          where: { id: bill.id },
+          data: {
+            status_split_bill: "CANCELLED",
+            dibatalkan_oleh_user_id: requester.id,
+            waktu_dibatalkan: now,
+          },
+        });
 
-      let totalRefundFromCreator = 0;
+        await tx.splitBillMember.updateMany({
+          where: {
+            splitBillId: bill.id,
+            apakah_pembuat: false,
+            status_pembayaran: "UNPAID",
+          },
+          data: { status_pembayaran: "CANCELLED" },
+        });
 
-      for (const m of bill.members) {
-        if (m.apakah_pembuat) continue;
+        let totalRefundFromCreator = 0;
 
-        if (m.status_pembayaran === "PAID") {
-          await tx.splitBillMember.update({
-            where: { id: m.id },
-            data: { status_pembayaran: "REFUNDED" },
-          });
+        for (const m of bill.members) {
+          if (m.apakah_pembuat) continue;
 
-          if (m.payment) {
-            await tx.splitBillPayment.update({
-              where: { id: m.payment.id },
-              data: {
-                status_transaksi: "REFUNDED",
-                waktu_refund: now,
-              },
+          if (m.status_pembayaran === "PAID") {
+            await tx.splitBillMember.update({
+              where: { id: m.id },
+              data: { status_pembayaran: "REFUNDED" },
             });
 
-            const refundAmount = Math.round(m.payment.nominal_bayar);
-            totalRefundFromCreator += refundAmount;
-            refundedUserIds.add(m.memberUserId);
-
-            if (m.payment.source_id === "ulet") {
-              await tx.uletInternalWallet.updateMany({
-                where: { userId: m.memberUserId },
-                data: { saldo_aktif: { increment: refundAmount } },
-              });
-            } else {
-              await tx.userEwalletConnection.updateMany({
-                where: {
-                  userId: m.memberUserId,
-                  status_koneksi: "CONNECTED",
-                  OR: [
-                    { provider: { kode_provider: m.payment.source_id.toUpperCase() } },
-                    { provider: { kode_provider: m.payment.source_id.toLowerCase() } },
-                    { provider: { nama_provider: m.payment.source_name } },
-                  ],
-                },
+            if (m.payment) {
+              await tx.splitBillPayment.update({
+                where: { id: m.payment.id },
                 data: {
-                  saldo_terkini: { increment: refundAmount },
-                  waktu_sinkronisasi_terakhir: now,
+                  status_transaksi: "REFUNDED",
+                  waktu_refund: now,
                 },
               });
+
+              const refundAmount = Math.round(m.payment.nominal_bayar);
+              totalRefundFromCreator += refundAmount;
+              refundedUserIds.add(m.memberUserId);
+
+              if (m.payment.source_id === "ulet") {
+                await tx.uletInternalWallet.updateMany({
+                  where: { userId: m.memberUserId },
+                  data: { saldo_aktif: { increment: refundAmount } },
+                });
+              } else {
+                await tx.userEwalletConnection.updateMany({
+                  where: {
+                    userId: m.memberUserId,
+                    status_koneksi: "CONNECTED",
+                    OR: [
+                      { provider: { kode_provider: m.payment.source_id.toUpperCase() } },
+                      { provider: { kode_provider: m.payment.source_id.toLowerCase() } },
+                      { provider: { nama_provider: m.payment.source_name } },
+                    ],
+                  },
+                  data: {
+                    saldo_terkini: { increment: refundAmount },
+                    waktu_sinkronisasi_terakhir: now,
+                  },
+                });
+              }
             }
           }
-        } else if (m.status_pembayaran === "UNPAID") {
-          await tx.splitBillMember.update({
-            where: { id: m.id },
-            data: { status_pembayaran: "CANCELLED" },
-          });
         }
-      }
 
-      if (totalRefundFromCreator > 0) {
-        const creatorWallet = await tx.uletInternalWallet.findUnique({
-          where: { userId: bill.creatorUserId },
-        });
-        if (creatorWallet) {
-          await tx.uletInternalWallet.update({
+        if (totalRefundFromCreator > 0) {
+          const creatorWallet = await tx.uletInternalWallet.findUnique({
             where: { userId: bill.creatorUserId },
-            data: {
-              saldo_aktif: Math.max(
-                0,
-                creatorWallet.saldo_aktif - totalRefundFromCreator
-              ),
-            },
           });
+          if (creatorWallet) {
+            await tx.uletInternalWallet.update({
+              where: { userId: bill.creatorUserId },
+              data: {
+                saldo_aktif: Math.max(
+                  0,
+                  creatorWallet.saldo_aktif - totalRefundFromCreator
+                ),
+              },
+            });
+          }
         }
-      }
+      },
+      { maxWait: 10000, timeout: 30000 }
+    );
 
-      return tx.splitBill.findUniqueOrThrow({
+    const [, updated] = await Promise.all([
+      Promise.all([
+        DashboardService.syncBalance(bill.creatorUserId),
+        ...Array.from(refundedUserIds).map((uid) =>
+          DashboardService.syncBalance(uid)
+        ),
+      ]),
+      prisma.splitBill.findUniqueOrThrow({
         where: { id: bill.id },
-        include: {
-          creator: { select: { id: true, nama: true, nomor_hp: true } },
-          members: {
-            include: {
-              member: { select: { id: true, nama: true, nomor_hp: true } },
-              payment: true,
-            },
-            orderBy: [{ apakah_pembuat: "desc" }, { createdAt: "asc" }],
-          },
-        },
-      });
-    });
-
-    await Promise.all([
-      DashboardService.syncBalance(bill.creatorUserId),
-      ...Array.from(refundedUserIds).map((uid) =>
-        DashboardService.syncBalance(uid)
-      ),
+        include: splitBillWithRelations,
+      }),
     ]);
 
     return serializeSplitBill(updated);

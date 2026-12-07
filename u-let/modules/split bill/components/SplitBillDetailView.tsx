@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { CheckCircle2, Info } from "lucide-react";
 import { SplitBillItem } from "../types";
 import {
   formatDateLabel,
-  formatPhoneDisplay,
+  formatMaskedPhoneDisplay,
   formatRupiah,
   getBillStatusBadge,
   getCurrentMember,
@@ -41,9 +42,12 @@ export const SplitBillDetailView: React.FC<SplitBillDetailViewProps> = ({
     <section className="space-y-4 animate-fadeIn">
       {/* Foto Tagihan (opsional) */}
       {bill.image && (
-        <img
+        <Image
           src={bill.image}
           alt={`Foto ${bill.title}`}
+          width={720}
+          height={192}
+          unoptimized
           className="w-full h-40 sm:h-48 object-cover rounded-2xl border border-[#e0ebe3]"
         />
       )}
@@ -137,7 +141,7 @@ export const SplitBillDetailView: React.FC<SplitBillDetailViewProps> = ({
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
           <span className="text-[#728783] font-medium">Nomor pembuat</span>
           <b className="text-[#022f3a] font-bold text-right">
-            {formatPhoneDisplay(bill.creator.phone)}
+            {formatMaskedPhoneDisplay(bill.creator.phone)}
           </b>
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
@@ -224,7 +228,7 @@ export const SplitBillDetailView: React.FC<SplitBillDetailViewProps> = ({
                     )}
                   </b>
                   <small className="block text-[11px] text-[#8a9993]">
-                    {formatPhoneDisplay(m.phone)}
+                    {formatMaskedPhoneDisplay(m.phone)}
                   </small>
                   {m.paid && m.payment && (
                     <small className="block text-[10px] font-semibold text-[#3f7568] mt-0.5">

@@ -6,7 +6,6 @@ import {
   Sparkles,
   Check,
   AlertCircle,
-  PieChart,
   Tag,
 } from "lucide-react";
 import {
@@ -42,7 +41,6 @@ export function QrisStep1Detail({
   merchant,
   fundingSources,
   activePromos,
-  budgetSnapshot,
   onProceed,
 }: QrisStep1DetailProps) {
   const [mode, setMode] = useState<"SMART_AUTO_SPLIT" | "CUSTOM_MANUAL">(
@@ -72,16 +70,6 @@ export function QrisStep1Detail({
   const smartPlan = useMemo(() => {
     return computeSmartRecommendation(billAmount, fundingSources, activePromos);
   }, [billAmount, fundingSources, activePromos]);
-
-  // Reset saat merchant berganti
-  useEffect(() => {
-    setMode("SMART_AUTO_SPLIT");
-    setIsPromoPopoverOpen(false);
-    setManualSelectedIds([]);
-    setManualAllocations({});
-    setKategori("");
-    setErrorMsg(null);
-  }, [merchant]);
 
   // Tutup popover promo saat klik di luar
   useEffect(() => {
@@ -316,16 +304,6 @@ export function QrisStep1Detail({
           : null,
     });
   };
-
-  // Info Smart Budgeting untuk kategori terpilih
-  const selectedCategoryBudget = useMemo(() => {
-    if (!kategori || !budgetSnapshot) return null;
-    return (
-      budgetSnapshot.categories.find(
-        (c) => c.namaKategori.toLowerCase() === kategori.toLowerCase()
-      ) || null
-    );
-  }, [kategori, budgetSnapshot]);
 
   return (
     <div className="space-y-4 pb-1">
@@ -708,63 +686,36 @@ export function QrisStep1Detail({
         </div>
       </div>
 
-      {/* 7. KATEGORI TRANSAKSI — TERHUBUNG LANGSUNG DENGAN SMART BUDGETING */}
+      {/* 7. KATEGORI TRANSAKSI — DROPDOWN SESUAI MU 8_QRIS.html (tanpa sisa anggaran di bawahnya) */}
       <div
         ref={categoryCardRef}
-        className="rounded-2xl border border-[#dfeae2] bg-white p-4"
+        className="w-full"
       >
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-[#022f3a]">
-            Kategori Transaksi
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#edf8e9] px-2.5 py-0.5 text-[10px] font-bold text-[#1f793b]">
-            <PieChart className="h-3 w-3 text-[#009339]" />
-            <span>Smart Budgeting</span>
-          </span>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {QRIS_CATEGORIES.map((cat) => {
-            const isSelected = kategori === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setKategori(cat);
-                  setErrorMsg(null);
-                }}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${
-                  isSelected
-                    ? "border-[#009339] bg-[#e6f9e1] text-[#074148] ring-1 ring-[#7ed957]"
-                    : "border-[#dce8e0] bg-[#f9fbf9] text-[#526a6d] hover:border-[#9ed68c] hover:text-[#022f3a]"
-                }`}
-              >
+        <label
+          htmlFor="qris-category-select"
+          className="mb-2 block text-[13px] font-medium text-[#244b50]"
+        >
+          Kategori Transaksi
+        </label>
+        <div className="relative">
+          <select
+            id="qris-category-select"
+            value={kategori}
+            onChange={(e) => {
+              setKategori(e.target.value);
+              setErrorMsg(null);
+            }}
+            className="h-12 w-full appearance-none rounded-xl border border-[#d8e5dd] bg-white pr-10 pl-3.5 text-[13px] text-[#163e43] outline-none transition focus:border-[#75c85c] focus:ring-3 focus:ring-[#7ed957]/15"
+          >
+            <option value="">Pilih kategori transaksi</option>
+            {QRIS_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
                 {cat}
-              </button>
-            );
-          })}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#5c7a78]" />
         </div>
-
-        {/* Status Anggaran Smart Budgeting untuk kategori terpilih */}
-        {selectedCategoryBudget && (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-[#dfeee0] bg-[#f6fbf4] px-3 py-2 text-[11px]">
-            <span className="font-semibold text-[#476468]">
-              Anggaran {selectedCategoryBudget.namaKategori} (
-              {budgetSnapshot?.periodeLabel}):
-            </span>
-            <span
-              className={`font-extrabold ${
-                selectedCategoryBudget.sisaKategori - totalPayable < 0
-                  ? "text-[#b5423d]"
-                  : "text-[#009339]"
-              }`}
-            >
-              Sisa Rp
-              {selectedCategoryBudget.sisaKategori.toLocaleString("id-ID")}
-            </span>
-          </div>
-        )}
       </div>
 
       {/* Pesan validasi apabila ada yang belum lengkap */}

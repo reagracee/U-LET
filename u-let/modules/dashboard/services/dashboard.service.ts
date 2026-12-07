@@ -2,6 +2,10 @@ import bcrypt from "bcryptjs";
 import prisma from "@/db/client";
 import { DashboardData } from "../types";
 import { isDemoAccount, toLocalPhoneDigits } from "@/lib/user-helpers";
+import {
+  ensureUserWalletsAndDemoConnections,
+  syncUserAggregatedBalance,
+} from "@/lib/funding-sources.service";
 import { SubscriptionService } from "@/modules/subscription reminder/services/subscription.service";
 import {
   computeActiveNotifications,
@@ -52,103 +56,39 @@ export class DashboardService {
       });
     }
 
-    const isDemo = isDemoAccount(user);
     const localPhone = toLocalPhoneDigits(user.nomor_hp) || "081291998087";
 
-    // 2. Dapatkan atau inisialisasi dompet internal U-LET
-    let internalWallet = await prisma.uletInternalWallet.findUnique({
-      where: { userId: user.id },
-    });
-
-    if (!internalWallet) {
-      internalWallet = await prisma.uletInternalWallet.create({
-        data: {
-          userId: user.id,
-          saldo_aktif: isDemo ? 350000 : 0,
-        },
-      });
-    }
-
-    // 3. Ambil koneksi e-wallet / bank dari user_ewallet_connections
-    let dbConnections = await prisma.userEwalletConnection.findMany({
-      where: {
-        userId: user.id,
-        status_koneksi: "CONNECTED",
-      },
-      include: { provider: true },
-      orderBy: { waktu_terhubung: "asc" },
-    });
-
-    // Hanya akun demo yang otomatis di-seed akun tertaut & mutasi awal
-    if (isDemo && dbConnections.length === 0) {
-      const seedCatalog = [
-        { kode: "GOPAY", nama: "GoPay", kategori: "E-WALLET", balance: 420500 },
-        { kode: "OVO", nama: "OVO", kategori: "E-WALLET", balance: 255000 },
-        { kode: "DANA", nama: "DANA", kategori: "E-WALLET", balance: 625000 },
-        { kode: "SHOPEEPAY", nama: "ShopeePay", kategori: "E-WALLET", balance: 149500 },
-      ];
-
-      for (const item of seedCatalog) {
-        let prov = await prisma.supportedEwalletProvider.findUnique({
-          where: { kode_provider: item.kode },
-        });
-        if (!prov) {
-          prov = await prisma.supportedEwalletProvider.create({
-            data: {
-              kode_provider: item.kode,
-              nama_provider: item.nama,
-              kategori: item.kategori,
-              status_layanan_aktif: true,
-            },
-          });
-        }
-        const fakeToken = await bcrypt.hash(`TOKEN_${item.kode}_${user.id}`, 6);
-        await prisma.userEwalletConnection.create({
-          data: {
-            userId: user.id,
-            providerId: prov.id,
-            nomor_akun_ewallet: localPhone,
-            saldo_terkini: item.balance,
-            status_koneksi: "CONNECTED",
-            access_token_encrypted: fakeToken,
-          },
-        });
-      }
-
-      dbConnections = await prisma.userEwalletConnection.findMany({
-        where: { userId: user.id, status_koneksi: "CONNECTED" },
-        include: { provider: true },
-        orderBy: { waktu_terhubung: "asc" },
-      });
-    }
+    // 2 & 3. Pastikan dompet internal & koneksi sumber dana sinkron 100% dari database
+    const { isDemo, internalWallet, connections } =
+      await ensureUserWalletsAndDemoConnections(user);
 
     // 4. Gabungkan saldo internal U-LET + saldo seluruh sumber dana eksternal tertaut (100% sinkron dengan Akun Tertaut)
-    const externalSum = dbConnections.reduce((acc, curr) => acc + curr.saldo_terkini, 0);
-    const totalAggregated = (internalWallet?.saldo_aktif || 0) + externalSum;
+    const externalSum = connections.reduce((acc, curr) => acc + curr.balance, 0);
+    const totalAggregated = Math.round(internalWallet.saldo_aktif + externalSum);
 
     // Bangun daftar ewallets untuk HeroLiquidityCard & Vault
     const ewalletsPayload = [
-      ...(isDemo || (internalWallet?.saldo_aktif || 0) > 0
+      ...(isDemo || internalWallet.saldo_aktif > 0
         ? [
             {
               id: "ulet",
               namaProvider: "U-LET",
               urlLogoProvider: null,
               nomorAkunEwallet: user.nomor_hp || localPhone,
-              saldoSaatIni: internalWallet.saldo_aktif,
+              saldoSaatIni: Math.round(internalWallet.saldo_aktif),
               statusKoneksi: "CONNECTED" as const,
               waktuPembaruanSaldo: internalWallet.waktu_diperbarui.toISOString(),
             },
           ]
         : []),
-      ...dbConnections.map((w) => ({
-        id: w.id,
-        namaProvider: w.provider.nama_provider,
-        urlLogoProvider: w.provider.url_logo || undefined,
-        nomorAkunEwallet: w.nomor_akun_ewallet,
-        saldoSaatIni: w.saldo_terkini,
-        statusKoneksi: w.status_koneksi as "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED",
-        waktuPembaruanSaldo: w.waktu_sinkronisasi_terakhir.toISOString(),
+      ...connections.map((w) => ({
+        id: w.connectionId,
+        namaProvider: w.name,
+        urlLogoProvider: undefined,
+        nomorAkunEwallet: w.rawAccount,
+        saldoSaatIni: w.balance,
+        statusKoneksi: "CONNECTED" as const,
+        waktuPembaruanSaldo: w.syncedAt,
       })),
     ];
 
@@ -370,35 +310,7 @@ export class DashboardService {
    * Sinkronisasi akumulasi total saldo dari dompet internal + sumber eksternal terhubung
    */
   static async syncBalance(userId: string) {
-    const [internalWallet, connections] = await Promise.all([
-      prisma.uletInternalWallet.findUnique({ where: { userId } }),
-      prisma.userEwalletConnection.findMany({
-        where: { userId, status_koneksi: "CONNECTED" },
-      }),
-    ]);
-
-    const externalTotal = connections.reduce((acc, curr) => acc + curr.saldo_terkini, 0);
-    const total = (internalWallet?.saldo_aktif || 0) + externalTotal;
-
-    const updated = await prisma.userDashboardSetting.upsert({
-      where: { userId },
-      update: {
-        total_saldo_agregasi: total,
-        waktu_sinkronisasi_terakhir: new Date(),
-      },
-      create: {
-        userId,
-        total_saldo_agregasi: total,
-        mode_privasi_saldo: false,
-        waktu_sinkronisasi_terakhir: new Date(),
-      },
-    });
-
-    return {
-      success: true,
-      totalSaldoAgregasi: updated.total_saldo_agregasi,
-      waktuSinkronisasiTerakhir: updated.waktu_sinkronisasi_terakhir.toISOString(),
-    };
+    return syncUserAggregatedBalance(userId);
   }
 
   /**

@@ -1,0 +1,199 @@
+"use client";
+
+import React, { useEffect } from "react";
+import { Delete, Lock } from "lucide-react";
+import { formatRupiah } from "../utils/game-validators";
+
+interface Step5GamePinProps {
+  totalDue: number;
+  pin: string;
+  pinError: string | null;
+  simulatePending: boolean;
+  simulateFailed: boolean;
+  simulateDebitedFailure: boolean;
+  isDemoUser: boolean;
+  isSubmitting: boolean;
+  onChangePin: (next: string) => void;
+  onTogglePending: (checked: boolean) => void;
+  onToggleFailed: (checked: boolean) => void;
+  onToggleDebitedFailure: (checked: boolean) => void;
+  onSubmitPin: () => void;
+}
+
+export const Step5GamePin: React.FC<Step5GamePinProps> = ({
+  totalDue,
+  pin,
+  pinError,
+  simulatePending,
+  simulateFailed,
+  simulateDebitedFailure,
+  isDemoUser,
+  isSubmitting,
+  onChangePin,
+  onTogglePending,
+  onToggleFailed,
+  onToggleDebitedFailure,
+  onSubmitPin,
+}) => {
+  const handleKeyPress = (k: string) => {
+    if (isSubmitting) return;
+    if (k === "clear") {
+      onChangePin("");
+    } else if (k === "del") {
+      onChangePin(pin.slice(0, -1));
+    } else if (/^\d$/.test(k) && pin.length < 6) {
+      onChangePin(pin + k);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isSubmitting) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
+        target.getAttribute("type") !== "checkbox"
+      ) {
+        return;
+      }
+
+      if (/^\d$/.test(e.key)) {
+        if (pin.length < 6) onChangePin(pin + e.key);
+      } else if (e.key === "Backspace") {
+        onChangePin(pin.slice(0, -1));
+      } else if (e.key === "Escape") {
+        onChangePin("");
+      } else if (e.key === "Enter" && pin.length === 6) {
+        e.preventDefault();
+        onSubmitPin();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pin, isSubmitting, onChangePin, onSubmitPin]);
+
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "del"];
+
+  return (
+    <div className="max-w-[440px] mx-auto text-center pt-1">
+      <div className="w-[58px] h-[58px] rounded-[18px] bg-[#edf8e8] text-[#32864a] grid place-items-center mx-auto mb-3.5">
+        <Lock className="w-6 h-6" strokeWidth={1.8} />
+      </div>
+
+      <h2 className="text-[21px] font-heading font-extrabold text-[#022f3a] leading-tight">
+        Masukkan PIN U-LET
+      </h2>
+      <p className="text-xs text-[#687e75] mt-1.5 mb-4">
+        Konfirmasi pembayaran Top Up Game sebesar{" "}
+        <strong className="text-[#022f3a]">{formatRupiah(totalDue)}</strong>
+      </p>
+
+      {/* 6 Indikator Dot PIN */}
+      <div className="flex justify-center gap-3 my-4" aria-label="Indikator 6 digit PIN">
+        {Array.from({ length: 6 }).map((_, idx) => {
+          const filled = idx < pin.length;
+          return (
+            <span
+              key={idx}
+              className={`w-3.5 h-3.5 rounded-full border-[1.5px] transition-all ${
+                filled
+                  ? "bg-[#009339] border-[#009339] shadow-[0_0_0_4px_rgba(0,147,57,0.12)]"
+                  : "bg-white border-[#b9cbc0]"
+              }`}
+            />
+          );
+        })}
+      </div>
+
+      <div className="text-[11px] text-[#7c9088]">
+        {pin.length}/6 digit terisi
+      </div>
+
+      {/* Keypad Virtual */}
+      <div className="grid grid-cols-3 gap-2 w-[196px] mx-auto my-4">
+        {keys.map((k) => {
+          const isUtil = k === "clear" || k === "del";
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={isSubmitting}
+              aria-label={
+                k === "del"
+                  ? "Hapus satu digit"
+                  : k === "clear"
+                  ? "Hapus semua digit"
+                  : `Angka ${k}`
+              }
+              onClick={() => handleKeyPress(k)}
+              className={`h-12 rounded-xl border border-[#e1eae3] bg-white font-bold transition hover:bg-[#f0f8ed] hover:border-[#c3dfbb] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 flex items-center justify-center ${
+                isUtil
+                  ? "text-[11px] text-[#6e8588]"
+                  : "text-[17px] text-[#21484d]"
+              }`}
+            >
+              {k === "clear" ? (
+                "Hapus"
+              ) : k === "del" ? (
+                <Delete className="w-4 h-4" />
+              ) : (
+                k
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="min-h-4 text-[11px] font-medium text-[#cf4b4b]" role="alert">
+        {pinError || ""}
+      </p>
+
+      {isDemoUser && (
+        <p className="mt-1.5 text-[10px] text-[#7e9289]">PIN demo: 123456</p>
+      )}
+
+      {/* Panel Simulasi Status Transaksi (WF 17 Step 5) */}
+      <div className="mt-4 p-3.5 rounded-xl border border-[#e5ece6] bg-[#fbfdfb] text-left">
+        <p className="text-[11px] font-bold text-[#5f7c70] mb-2">
+          Simulasi Kondisi Transaksi
+        </p>
+
+        <label className="flex items-center gap-2 text-[11px] text-[#55716a] my-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={simulatePending}
+            onChange={(e) => onTogglePending(e.target.checked)}
+            className="w-3.5 h-3.5 accent-[#009339]"
+          />
+          <span>Simulasikan status Pending</span>
+        </label>
+
+        <label className="flex items-center gap-2 text-[11px] text-[#55716a] my-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={simulateFailed}
+            onChange={(e) => onToggleFailed(e.target.checked)}
+            className="w-3.5 h-3.5 accent-[#009339]"
+          />
+          <span>Simulasikan transaksi Gagal</span>
+        </label>
+
+        {simulateFailed && (
+          <div className="mt-1 ml-5 pl-2.5 border-l-2 border-[#e3eee0]">
+            <label className="flex items-center gap-2 text-[11px] text-[#55716a] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={simulateDebitedFailure}
+                onChange={(e) => onToggleDebitedFailure(e.target.checked)}
+                className="w-3.5 h-3.5 accent-[#009339]"
+              />
+              <span>Saldo sempat terdebit (simulasi pengembalian dana)</span>
+            </label>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -10,6 +10,7 @@ import {
   QrisTransactionResult,
   QrisWalletAllocationInput,
 } from "../types";
+import { QrisStep0Amount } from "./QrisStep0Amount";
 import { QrisStep1Detail } from "./QrisStep1Detail";
 import { QrisStep2Review } from "./QrisStep2Review";
 import { QrisStep3Pin } from "./QrisStep3Pin";
@@ -36,7 +37,8 @@ export function QrisPaymentModal({
   onClose,
   onSuccess,
 }: QrisPaymentModalProps) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(1);
+  const [customBillAmount, setCustomBillAmount] = useState<number>(0);
   const [modeAlokasi, setModeAlokasi] = useState<
     "SMART_AUTO_SPLIT" | "CUSTOM_MANUAL"
   >("SMART_AUTO_SPLIT");
@@ -54,18 +56,33 @@ export function QrisPaymentModal({
   // Reset setiap kali modal dibuka untuk merchant baru
   useEffect(() => {
     if (isOpen && merchant) {
-      setStep(1);
-      setModeAlokasi("SMART_AUTO_SPLIT");
-      setAllocations([]);
-      setTotalDiskon(0);
-      setTotalBayarAkhir(merchant.billAmount);
-      setKategoriTransaksi("");
-      setTransactionResult(null);
-      setIsLoading(false);
+      const needsAmountInput =
+        merchant.hasEmbeddedAmount === false || merchant.billAmount <= 0;
+      const timer = setTimeout(() => {
+        setStep(needsAmountInput ? 0 : 1);
+        setCustomBillAmount(needsAmountInput ? 0 : merchant.billAmount);
+        setModeAlokasi("SMART_AUTO_SPLIT");
+        setAllocations([]);
+        setTotalDiskon(0);
+        setTotalBayarAkhir(needsAmountInput ? 0 : merchant.billAmount);
+        setKategoriTransaksi("");
+        setTransactionResult(null);
+        setIsLoading(false);
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [isOpen, merchant]);
 
   if (!isOpen || !merchant) return null;
+
+  const needsAmountStep =
+    merchant.hasEmbeddedAmount === false || merchant.billAmount <= 0;
+  const effectiveBillAmount =
+    customBillAmount > 0 ? customBillAmount : merchant.billAmount;
+  const effectiveMerchant: QrisMerchantPayload = {
+    ...merchant,
+    billAmount: effectiveBillAmount,
+  };
 
   const handleProceedFromStep1 = (data: {
     modeAlokasi: "SMART_AUTO_SPLIT" | "CUSTOM_MANUAL";
@@ -102,7 +119,7 @@ export function QrisPaymentModal({
           nmid: merchant.nmid,
           acquirer: merchant.acquirer,
           city: merchant.city,
-          totalTagihan: merchant.billAmount,
+          totalTagihan: effectiveBillAmount,
           totalDiskonPromo: totalDiskon,
           totalBayarAkhir: totalBayarAkhir,
           modeAlokasi,
@@ -139,10 +156,12 @@ export function QrisPaymentModal({
         {/* MODAL HEAD (68px persis MU 8_QRIS.html) */}
         <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-[#e5eee7] px-5 sm:px-6">
           <div className="w-9">
-            {(step === 2 || step === 3) && (
+            {(step === 2 || step === 3 || (step === 1 && needsAmountStep)) && (
               <button
                 type="button"
-                onClick={() => setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4)}
+                onClick={() =>
+                  setStep((prev) => (prev - 1) as 0 | 1 | 2 | 3 | 4)
+                }
                 className="grid h-9 w-9 place-items-center rounded-xl bg-[#f2f7f1] text-[#42676c] transition hover:bg-[#e4efe2] active:scale-95"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -151,7 +170,7 @@ export function QrisPaymentModal({
           </div>
 
           <h2 className="font-heading text-lg font-extrabold text-[#022f3a]">
-            Pembayaran QRIS
+            {step === 0 ? "Nominal Pembayaran QRIS" : "Pembayaran QRIS"}
           </h2>
 
           <button
@@ -166,9 +185,23 @@ export function QrisPaymentModal({
 
         {/* MODAL BODY */}
         <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          {step === 0 && (
+            <QrisStep0Amount
+              merchant={merchant}
+              initialAmount={customBillAmount}
+              onCancel={onClose}
+              onProceed={(amt) => {
+                setCustomBillAmount(amt);
+                setTotalBayarAkhir(amt);
+                setStep(1);
+              }}
+            />
+          )}
+
           {step === 1 && (
             <QrisStep1Detail
-              merchant={merchant}
+              key={`${merchant.nmid}-${merchant.merchantName}-${effectiveBillAmount}`}
+              merchant={effectiveMerchant}
               fundingSources={fundingSources}
               activePromos={activePromos}
               budgetSnapshot={budgetSnapshot}
@@ -178,9 +211,9 @@ export function QrisPaymentModal({
 
           {step === 2 && (
             <QrisStep2Review
-              merchant={merchant}
+              merchant={effectiveMerchant}
               allocations={allocations}
-              totalTagihan={merchant.billAmount}
+              totalTagihan={effectiveBillAmount}
               totalDiskon={totalDiskon}
               totalBayarAkhir={totalBayarAkhir}
               kategoriTransaksi={kategoriTransaksi}

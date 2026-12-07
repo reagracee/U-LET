@@ -1,66 +1,30 @@
 import prisma from "@/db/client";
 import bcrypt from "bcryptjs";
+import { isDemoAccount } from "@/lib/user-helpers";
+import {
+  debitFundingSourceInTx,
+  getUnifiedFundingSources,
+  resolveActiveUser,
+  syncUserAggregatedBalance,
+} from "@/lib/funding-sources.service";
 import { topupExecutionSchema, TopupExecutionInput } from "../schemas/topup.schema";
 import { TopupReceiptData, TopupSourceItem } from "../types";
 
 export class TopupService {
   /**
-   * Mengambil data dompet internal U-LET, saldo berjalan, dan daftar sumber dana eksternal
+   * Mengambil data dompet internal U-LET, saldo berjalan, dan daftar sumber dana eksternal tertaut
    */
   static async getTopupInfo(userId: string) {
-    // 1. Dapatkan atau inisialisasi dompet saldo internal U-LET
-    let internalWallet = await prisma.uletInternalWallet.findUnique({
-      where: { userId },
-    });
+    const { user, internalWallet, connections } = await getUnifiedFundingSources(userId);
+    const userPhone = user.nomor_hp || "+62 812 9199 8087";
 
-    if (!internalWallet) {
-      // Buat dompet internal default dengan saldo 350.000 sesuai MU 10
-      internalWallet = await prisma.uletInternalWallet.create({
-        data: {
-          userId,
-          saldo_aktif: 350000,
-        },
-      });
-    }
-
-    // 2. Dapatkan data pengguna (untuk nomor telepon / ID)
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        nama: true,
-        nomor_hp: true,
-        email: true,
-      },
-    });
-
-    const userPhone = user?.nomor_hp || "+62 812 9199 8087";
-
-    // 3. Dapatkan sumber dana eksternal (Connected E-Wallets)
-    // Ingat ketentuan WF 10: U-LET TIDAK ditampilkan sebagai sumber dana pembayaran Top Up.
-    const connectedWallets = await prisma.connectedEwallet.findMany({
-      where: { userId, status_koneksi: "CONNECTED" },
-    });
-
-    let sources: TopupSourceItem[] = [];
-
-    if (connectedWallets && connectedWallets.length > 0) {
-      sources = connectedWallets.map((w) => ({
-        id: w.nama_provider.toLowerCase(),
-        name: w.nama_provider,
-        balance: w.saldo_saat_ini,
-        account: w.nomor_akun_ewallet.replace(/^(\+?62|0)(\d{3})\d+(\d{4})$/, "$1$2 •••• $3") || "•••• " + w.nomor_akun_ewallet.slice(-4),
-        logoUrl: w.url_logo_provider || undefined,
-      }));
-    } else {
-      // Sumber dana default realistis sesuai MU 10
-      sources = [
-        { id: "gopay", name: "GoPay", balance: 420500, account: "•••• 2841" },
-        { id: "ovo", name: "OVO", balance: 255000, account: "•••• 0912" },
-        { id: "dana", name: "DANA", balance: 625000, account: "•••• 7620" },
-        { id: "shopee", name: "ShopeePay", balance: 149500, account: "•••• 4438" },
-      ];
-    }
+    // WF 10: U-LET TIDAK ditampilkan sebagai sumber dana pembayaran Top Up.
+    const sources: TopupSourceItem[] = connections.map((conn) => ({
+      id: conn.id,
+      name: conn.name,
+      balance: conn.balance,
+      account: conn.account,
+    }));
 
     // Pastikan metode pembayaran tersimpan di database
     const existingMethodsCount = await prisma.topupPaymentMethod.count();
@@ -114,7 +78,7 @@ export class TopupService {
     return {
       internalWallet: {
         id: internalWallet.id,
-        balance: internalWallet.saldo_aktif,
+        balance: Math.round(internalWallet.saldo_aktif),
         updatedAt: internalWallet.waktu_diperbarui,
       },
       userPhone,
@@ -123,26 +87,18 @@ export class TopupService {
   }
 
   /**
-   * Eksekusi Top Up Saldo U-LET dengan verifikasi PIN dan simulasi rollback
+   * Eksekusi Top Up Saldo U-LET dengan verifikasi PIN, pemotongan sumber dana riil, & sinkronisasi saldo
    */
   static async executeTopup(input: TopupExecutionInput): Promise<{
     receipt: TopupReceiptData;
     newBalance: number;
   }> {
-    // 1. Validasi Zod
     const validated = topupExecutionSchema.parse(input);
+    const user = await resolveActiveUser(validated.userId);
+    const { connections } = await getUnifiedFundingSources(user.id);
 
-    // 2. Ambil user untuk verifikasi PIN bcrypt
-    const user = await prisma.user.findUnique({
-      where: { id: validated.userId },
-    });
-
-    if (!user) {
-      throw new Error("Pengguna tidak ditemukan dalam sistem.");
-    }
-
-    // 3. Verifikasi PIN Keamanan via bcrypt
-    const isDemo = user.email === "demo@ulet.id" || user.id === "usr_demo_01";
+    // Verifikasi PIN Keamanan via bcrypt
+    const isDemo = isDemoAccount(user);
     let isPinValid = false;
     if (user.pin_hash) {
       isPinValid = await bcrypt.compare(validated.pin, user.pin_hash);
@@ -154,33 +110,37 @@ export class TopupService {
       throw new Error("PIN keamanan yang Anda masukkan tidak sesuai. Silakan coba kembali.");
     }
 
-    // 4. Susun Rincian Sumber Dana
+    // Susun Rincian Sumber Dana dengan nama tampil yang rapi
+    const sourceById = new Map(connections.map((c) => [c.id.toLowerCase(), c]));
     const fundingBreakdown =
       validated.mode === "single"
         ? [
             {
               sourceId: validated.singleSource || "external",
-              name: validated.singleSource || "Sumber Dana Eksternal",
+              name:
+                sourceById.get((validated.singleSource || "").toLowerCase())?.name ||
+                validated.singleSource ||
+                "Sumber Dana Eksternal",
               amount: validated.amount,
             },
           ]
         : (validated.allocations || []).map((a) => ({
             sourceId: a.sourceId,
-            name: a.sourceName,
+            name: sourceById.get(a.sourceId.toLowerCase())?.name || a.sourceName,
             amount: a.allocatedAmount,
           }));
 
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
     const randomHex = Math.random().toString(36).substring(2, 8).toUpperCase();
     const referenceNumber = `TOPUP-${dateStr}-${randomHex}`;
     const uniqueTxCode = `TRX-${Date.now()}-${randomHex}`;
 
-    // 5. Tangani Skenario Simulasi Kegagalan (Rollback Atomik)
+    // Simulasi Kegagalan (Rollback Atomik)
     if (validated.simulateFailure) {
-      // Catat transaksi dengan status FAILED
       const failedTx = await prisma.topupTransaction.create({
         data: {
-          userId: validated.userId,
+          userId: user.id,
           kode_transaksi_unik: uniqueTxCode,
           nominal_topup: validated.amount,
           biaya_admin: 0,
@@ -193,16 +153,101 @@ export class TopupService {
         },
       });
 
-      // Saldo internal TIDAK ditambahkan (100% Rollback)
       const currentWallet = await prisma.uletInternalWallet.findUnique({
-        where: { userId: validated.userId },
+        where: { userId: user.id },
       });
 
-      const receipt: TopupReceiptData = {
-        success: false,
-        transactionId: failedTx.id,
+      return {
+        receipt: {
+          success: false,
+          transactionId: failedTx.id,
+          referenceNumber,
+          timestamp: now.toISOString(),
+          amount: validated.amount,
+          totalPaid: validated.amount,
+          adminFee: 0,
+          targetWallet: "U-LET",
+          userPhone: user.nomor_hp || "+62 812 9199 8087",
+          category: "Lainnya",
+          notes: "-",
+          mode: validated.mode,
+          fundingBreakdown,
+          statusText: "Tidak berhasil",
+        },
+        newBalance: Math.round(currentWallet?.saldo_aktif ?? 350000),
+      };
+    }
+
+    // Transaksi Berhasil: debit setiap sumber eksternal + kredit dompet internal U-LET secara atomik
+    const { updatedWallet, successTx } = await prisma.$transaction(
+      async (tx) => {
+        for (const item of fundingBreakdown) {
+          if (item.sourceId.toLowerCase() === "ulet") {
+            throw new Error("Dompet U-LET tidak dapat digunakan untuk Top Up U-LET.");
+          }
+          await debitFundingSourceInTx(
+            tx,
+            user.id,
+            item.sourceId,
+            item.name,
+            item.amount,
+            now
+          );
+        }
+
+        const wallet = await tx.uletInternalWallet.upsert({
+          where: { userId: user.id },
+          update: {
+            saldo_aktif: { increment: validated.amount },
+            waktu_diperbarui: now,
+          },
+          create: {
+            userId: user.id,
+            saldo_aktif: (isDemo ? 350000 : 0) + validated.amount,
+            waktu_diperbarui: now,
+          },
+        });
+
+        const txRecord = await tx.topupTransaction.create({
+          data: {
+            userId: user.id,
+            kode_transaksi_unik: uniqueTxCode,
+            nominal_topup: validated.amount,
+            biaya_admin: 0,
+            total_pembayaran: validated.amount,
+            status_transaksi: "SUCCESS",
+            referensi_provider: referenceNumber,
+            metode_pembayaran: validated.mode === "single" ? "SINGLE" : "MULTI_PAYMENT",
+            rincian_sumber: JSON.stringify(fundingBreakdown),
+            waktu_dibayar: now,
+          },
+        });
+
+        await tx.dashboardRecentActivity.create({
+          data: {
+            userId: user.id,
+            transaction_id: txRecord.id,
+            jenis_transaksi: "TOP_UP",
+            metode_atau_tujuan: "Top Up U-LET",
+            nominal: validated.amount,
+            arah_arus_dana: "IN",
+            waktu_transaksi: now,
+          },
+        });
+
+        return { updatedWallet: wallet, successTx: txRecord };
+      },
+      { maxWait: 10000, timeout: 30000 }
+    );
+
+    await syncUserAggregatedBalance(user.id);
+
+    return {
+      receipt: {
+        success: true,
+        transactionId: successTx.id,
         referenceNumber,
-        timestamp: new Date().toISOString(),
+        timestamp: now.toISOString(),
         amount: validated.amount,
         totalPaid: validated.amount,
         adminFee: 0,
@@ -212,92 +257,9 @@ export class TopupService {
         notes: "-",
         mode: validated.mode,
         fundingBreakdown,
-        statusText: "Tidak berhasil",
-      };
-
-      return {
-        receipt,
-        newBalance: currentWallet?.saldo_aktif || 350000,
-      };
-    }
-
-    // 6. Transaksi Berhasil (Sukses)
-    // Update saldo internal U-LET
-    const updatedWallet = await prisma.uletInternalWallet.upsert({
-      where: { userId: validated.userId },
-      update: {
-        saldo_aktif: {
-          increment: validated.amount,
-        },
-        waktu_diperbarui: new Date(),
+        statusText: "Top Up berhasil",
       },
-      create: {
-        userId: validated.userId,
-        saldo_aktif: 350000 + validated.amount,
-        waktu_diperbarui: new Date(),
-      },
-    });
-
-    // Catat ke tabel topup_transactions
-    const successTx = await prisma.topupTransaction.create({
-      data: {
-        userId: validated.userId,
-        kode_transaksi_unik: uniqueTxCode,
-        nominal_topup: validated.amount,
-        biaya_admin: 0,
-        total_pembayaran: validated.amount,
-        status_transaksi: "SUCCESS",
-        referensi_provider: referenceNumber,
-        metode_pembayaran: validated.mode === "single" ? "SINGLE" : "MULTI_PAYMENT",
-        rincian_sumber: JSON.stringify(fundingBreakdown),
-        waktu_dibayar: new Date(),
-      },
-    });
-
-    // Sinkronkan ke riwayat aktivitas dashboard
-    await prisma.dashboardRecentActivity.create({
-      data: {
-        userId: validated.userId,
-        transaction_id: successTx.id,
-        jenis_transaksi: "TOP_UP",
-        metode_atau_tujuan: "Top Up U-LET",
-        nominal: validated.amount,
-        arah_arus_dana: "IN",
-        waktu_transaksi: new Date(),
-      },
-    });
-
-    // Perbarui agregasi saldo dashboard jika ada
-    await prisma.userDashboardSetting.updateMany({
-      where: { userId: validated.userId },
-      data: {
-        total_saldo_agregasi: {
-          increment: validated.amount,
-        },
-        waktu_sinkronisasi_terakhir: new Date(),
-      },
-    });
-
-    const receipt: TopupReceiptData = {
-      success: true,
-      transactionId: successTx.id,
-      referenceNumber,
-      timestamp: new Date().toISOString(),
-      amount: validated.amount,
-      totalPaid: validated.amount,
-      adminFee: 0,
-      targetWallet: "U-LET",
-      userPhone: user.nomor_hp || "+62 812 9199 8087",
-      category: "Lainnya",
-      notes: "-",
-      mode: validated.mode,
-      fundingBreakdown,
-      statusText: "Top Up berhasil",
-    };
-
-    return {
-      receipt,
-      newBalance: updatedWallet.saldo_aktif,
+      newBalance: Math.round(updatedWallet.saldo_aktif),
     };
   }
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
-import { Camera, Flashlight, ImageUp, QrCode, X } from "lucide-react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import jsQR from "jsqr";
+import { Camera, Flashlight, ImageUp, QrCode } from "lucide-react";
 import { QrisMerchantPayload } from "../types";
 
 interface DetectedBarcode {
@@ -80,16 +81,15 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
   const [isFlashOn, setIsFlashOn] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
-  const [pendingMerchantWithoutAmount, setPendingMerchantWithoutAmount] =
-    useState<QrisMerchantPayload | null>(null);
-  const [staticNominalInput, setStaticNominalInput] = useState("50000");
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const lastScanAtRef = useRef<number>(0);
 
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -103,79 +103,165 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
     }
     setIsCameraActive(false);
     setIsFlashOn(false);
-  };
+  }, []);
 
   useEffect(() => {
     return () => {
       stopCamera();
     };
-  }, []);
+  }, [stopCamera]);
 
-  const handlePayloadDetected = (
-    rawText: string,
-    method: "LIVE_CAMERA" | "GALLERY_UPLOAD"
-  ) => {
-    stopCamera();
-    const isLikelyEmv = rawText.startsWith("0002") && rawText.length > 20;
+  const handlePayloadDetected = useCallback(
+    (rawText: string, method: "LIVE_CAMERA" | "GALLERY_UPLOAD") => {
+      stopCamera();
+      const trimmed = rawText.trim();
+      const isLikelyEmv = trimmed.startsWith("0002") && trimmed.length > 20;
 
-    if (isLikelyEmv) {
-      const parsed = parseEmvQris(rawText);
-      const hasEmbeddedAmount = /54\d{2}/.test(rawText);
-      if (!hasEmbeddedAmount) {
-        setPendingMerchantWithoutAmount({
+      if (isLikelyEmv) {
+        const parsed = parseEmvQris(trimmed);
+        const hasEmbeddedAmount = /54\d{2}/.test(trimmed) && parsed.billAmount > 0;
+        onScanComplete({
           ...parsed,
+          billAmount: hasEmbeddedAmount ? parsed.billAmount : 0,
+          hasEmbeddedAmount,
           metodePemindaian: method,
         });
-        setStaticNominalInput("50000");
         return;
       }
+
+      // Coba parse bila QR berformat JSON terstruktur
+      if (trimmed.startsWith("{")) {
+        try {
+          const obj = JSON.parse(trimmed) as {
+            merchantName?: string;
+            nmid?: string;
+            acquirer?: string;
+            city?: string;
+            billAmount?: number;
+          };
+          if (obj.merchantName) {
+            const parsedBill = Number(obj.billAmount) || 0;
+            onScanComplete({
+              merchantName: String(obj.merchantName).slice(0, 60),
+              nmid: obj.nmid || "ID1020031182211",
+              acquirer: obj.acquirer || "QRIS Merchant",
+              city: obj.city || "Jakarta",
+              billAmount: parsedBill > 0 ? parsedBill : 0,
+              hasEmbeddedAmount: parsedBill > 0,
+              rawPayload: trimmed,
+              metodePemindaian: method,
+            });
+            return;
+          }
+        } catch {
+          // Bukan JSON valid — lanjut sebagai teks/URL QR biasa
+        }
+      }
+
+      // QR non-EMV (URL atau teks merchant) -> lanjut ke step input nominal (MU 10 style)
+      let displayMerchant = trimmed;
+      if (/^https?:\/\//i.test(trimmed)) {
+        try {
+          displayMerchant = new URL(trimmed).hostname;
+        } catch {
+          displayMerchant = trimmed.slice(0, 40);
+        }
+      } else if (trimmed.length > 40) {
+        displayMerchant = `${trimmed.slice(0, 37)}...`;
+      }
+
       onScanComplete({
-        ...parsed,
+        merchantName: displayMerchant || "Merchant QRIS",
+        nmid: "ID1020031182211",
+        acquirer: "QRIS Merchant",
+        city: "Indonesia",
+        billAmount: 0,
+        hasEmbeddedAmount: false,
+        rawPayload: trimmed,
         metodePemindaian: method,
       });
-      return;
-    }
+    },
+    [onScanComplete, stopCamera]
+  );
 
-    onScanComplete({
-      merchantName:
-        rawText.length > 4 && rawText.length < 40 ? rawText : "Kedai Kopi Pagi",
-      nmid: "ID1020031182211",
-      acquirer: "GoPay Merchant",
-      city: "Jakarta",
-      billAmount: 50000,
-      rawPayload: rawText,
-      metodePemindaian: method,
+  const decodeCanvasWithJsQr = (
+    canvas: HTMLCanvasElement,
+    source: CanvasImageSource,
+    srcW: number,
+    srcH: number
+  ): string | null => {
+    const maxDim = 720;
+    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+    const targetW = Math.max(1, Math.round(srcW * scale));
+    const targetH = Math.max(1, Math.round(srcH * scale));
+
+    if (canvas.width !== targetW) canvas.width = targetW;
+    if (canvas.height !== targetH) canvas.height = targetH;
+
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+    const imageData = ctx.getImageData(0, 0, targetW, targetH);
+    const qrResult = jsQR(imageData.data, imageData.width, imageData.height, {
+      inversionAttempts: "attemptBoth",
     });
+
+    return qrResult?.data?.trim() || null;
   };
 
-  const scanFrameLoop = async () => {
+  const scanFrameLoop = async (frameTime: number) => {
     const video = videoRef.current;
-    if (!video) return;
-
-    const Detector = (
-      window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
-    ).BarcodeDetector;
+    const canvas = canvasRef.current;
+    if (!video || !streamRef.current) return;
 
     if (
-      Detector &&
-      video.readyState === video.HAVE_ENOUGH_DATA &&
-      video.videoWidth > 0
+      frameTime - lastScanAtRef.current >= 110 &&
+      video.readyState >= video.HAVE_CURRENT_DATA &&
+      video.videoWidth > 0 &&
+      video.videoHeight > 0
     ) {
-      try {
-        const detector = new Detector({ formats: ["qr_code"] });
-        const codes = await detector.detect(video);
-        const match = codes.find((c) => Boolean(c.rawValue));
-        if (match?.rawValue) {
-          handlePayloadDetected(match.rawValue, "LIVE_CAMERA");
-          return;
+      lastScanAtRef.current = frameTime;
+
+      // 1. Decode menggunakan jsQR (bekerja lintas seluruh browser desktop/mobile)
+      if (canvas) {
+        try {
+          const decoded = decodeCanvasWithJsQr(
+            canvas,
+            video,
+            video.videoWidth,
+            video.videoHeight
+          );
+          if (decoded) {
+            handlePayloadDetected(decoded, "LIVE_CAMERA");
+            return;
+          }
+        } catch {
+          // Abaikan frame yang gagal diekstrak & coba frame berikutnya
         }
-      } catch {
-        // Lanjutkan loop frame berikutnya apabila frame belum siap
+      }
+
+      // 2. Cadangan native BarcodeDetector bila tersedia
+      const Detector = (
+        window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
+      ).BarcodeDetector;
+      if (Detector) {
+        try {
+          const detector = new Detector({ formats: ["qr_code"] });
+          const codes = await detector.detect(video);
+          const match = codes.find((c) => Boolean(c.rawValue));
+          if (match?.rawValue) {
+            handlePayloadDetected(match.rawValue, "LIVE_CAMERA");
+            return;
+          }
+        } catch {
+          // Lanjutkan loop frame berikutnya
+        }
       }
     }
 
-    rafRef.current = requestAnimationFrame(() => {
-      void scanFrameLoop();
+    rafRef.current = requestAnimationFrame((ts) => {
+      void scanFrameLoop(ts);
     });
   };
 
@@ -211,6 +297,7 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
       }
 
       streamRef.current = stream;
+      lastScanAtRef.current = 0;
       setIsCameraActive(true);
       setScanNotice("Arahkan kode QR ke dalam bingkai pemindaian.");
 
@@ -219,8 +306,8 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
           videoRef.current.srcObject = stream;
           videoRef.current.play().catch(() => {});
         }
-        rafRef.current = requestAnimationFrame(() => {
-          void scanFrameLoop();
+        rafRef.current = requestAnimationFrame((ts) => {
+          void scanFrameLoop(ts);
         });
       });
     } catch {
@@ -258,6 +345,7 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
     const file = e.target.files?.[0];
     if (!file) return;
     setScanError(null);
+    setScanNotice("Membaca kode QR dari gambar...");
 
     const Detector = (
       window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
@@ -267,23 +355,46 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
     reader.onload = (event) => {
       const img = new Image();
       img.onload = async () => {
+        const offscreen = document.createElement("canvas");
+        try {
+          const decoded = decodeCanvasWithJsQr(
+            offscreen,
+            img,
+            img.naturalWidth || img.width,
+            img.naturalHeight || img.height
+          );
+          if (decoded) {
+            setScanNotice(null);
+            handlePayloadDetected(decoded, "GALLERY_UPLOAD");
+            return;
+          }
+        } catch {
+          // Lanjut ke BarcodeDetector bila tersedia
+        }
+
         if (Detector) {
           try {
             const detector = new Detector({ formats: ["qr_code"] });
             const codes = await detector.detect(img);
             const match = codes.find((c) => Boolean(c.rawValue));
             if (match?.rawValue) {
+              setScanNotice(null);
               handlePayloadDetected(match.rawValue, "GALLERY_UPLOAD");
               return;
             }
           } catch {
-            // Fallback ke demo jika deteksi gagal
+            // Abaikan error BarcodeDetector
           }
         }
-        setScanNotice(
-          `Gambar "${file.name}" diterima. Membuka merchant demo.`
+
+        setScanNotice(null);
+        setScanError(
+          `Kode QR tidak terbaca pada "${file.name}". Pastikan kode QR terlihat jelas.`
         );
-        handleDemoScan();
+      };
+      img.onerror = () => {
+        setScanNotice(null);
+        setScanError("Format gambar tidak didukung atau file rusak.");
       };
       img.src = event.target?.result as string;
     };
@@ -301,23 +412,16 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
       acquirer: "GoPay Merchant",
       city: "Jakarta",
       billAmount: 50000,
+      hasEmbeddedAmount: true,
       metodePemindaian: "DEMO_SCAN",
     });
   };
 
-  const handleConfirmStaticNominal = () => {
-    if (!pendingMerchantWithoutAmount) return;
-    const nominal = parseInt(staticNominalInput.replace(/\D/g, ""), 10) || 50000;
-    const payload = {
-      ...pendingMerchantWithoutAmount,
-      billAmount: Math.max(1000, nominal),
-    };
-    setPendingMerchantWithoutAmount(null);
-    onScanComplete(payload);
-  };
-
   return (
     <section className="mx-auto w-full max-w-[1000px] px-4 pt-6 sm:px-6">
+      {/* Canvas tersembunyi untuk ekstraksi frame jsQR */}
+      <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+
       <input
         ref={fileInputRef}
         type="file"
@@ -449,58 +553,6 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
           </button>
         </div>
       </div>
-
-      {/* Prompt Input Nominal untuk QRIS Statis (tanpa nominal pada payload) */}
-      {pendingMerchantWithoutAmount && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#022f3a]/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#edf3ec] pb-3">
-              <h3 className="font-heading text-base font-bold text-[#022f3a]">
-                Masukkan Nominal Pembayaran
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPendingMerchantWithoutAmount(null)}
-                className="grid h-8 w-8 place-items-center rounded-xl bg-[#f2f7f1] text-[#42676c]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mt-3 text-xs text-[#62777b]">
-              Merchant <strong>{pendingMerchantWithoutAmount.merchantName}</strong> menggunakan QRIS statis. Masukkan nominal transaksi:
-            </p>
-            <div className="relative mt-3">
-              <span className="absolute top-2.5 left-3.5 text-sm font-bold text-[#62777b]">
-                Rp
-              </span>
-              <input
-                type="text"
-                value={staticNominalInput.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}
-                onChange={(e) =>
-                  setStaticNominalInput(e.target.value.replace(/\D/g, ""))
-                }
-                className="h-10 w-full rounded-xl border border-[#d6e4da] pr-4 pl-10 text-right font-heading text-base font-extrabold text-[#022f3a] focus:border-[#009339] focus:outline-none"
-              />
-            </div>
-            <div className="mt-4 flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setPendingMerchantWithoutAmount(null)}
-                className="flex-1 rounded-xl border border-[#dce8e2] py-2.5 text-xs font-bold text-[#31565c]"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmStaticNominal}
-                className="flex-1 rounded-xl bg-[#7ed957] py-2.5 text-xs font-extrabold text-[#063c43]"
-              >
-                Lanjutkan
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
