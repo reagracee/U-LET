@@ -60,6 +60,14 @@ model User {
   gameTopupTransactions    GameTopupTransaction[]
   plnInquiries             PlnInquiry[]
   plnTransactions          PlnTransaction[]
+  pdamBillInquiries        PdamBillInquiry[]
+  pdamTransactions         PdamTransaction[]
+  treeDonations            TreeDonation[]
+  withdrawTransactions     WithdrawTransaction[]
+  withdrawRefundLogs       WithdrawRefundLog[]
+  unifiedTransactions      UnifiedTransaction[]
+  walletBreakdowns         TransactionWalletBreakdown[]
+  mutationExportLogs       MutationExportLog[]
   articleReadLogs          UserArticleReadLog[]
 
   @@map("users")
@@ -303,6 +311,7 @@ model UserEwalletConnection {
   consents                    EwalletAccessConsent[]
   recommendationItems         AiRecommendationItem[]
   qrisAllocations             QrisWalletAllocation[]
+  walletBreakdowns            TransactionWalletBreakdown[]
 
   @@map("user_ewallet_connections")
 }
@@ -1353,4 +1362,315 @@ model UserArticleReadLog {
   waktu_ditutup DateTime?        @map("waktu_ditutup")
 
   @@map("user_article_read_logs")
+}
+
+// ==========================================
+// US-19: PEMBAYARAN PDAM (WATER BILL PAYMENT)
+// ==========================================
+
+// Tabel pdam_companies (US-19 — Daftar Perusahaan & Wilayah Provinsi PDAM)
+model PdamCompany {
+  id               String              @id @default(uuid())
+  kode_pdam_biller String              @unique @map("kode_pdam_biller")
+  nama_perusahaan  String              @map("nama_perusahaan")
+  provinsi         String              @map("provinsi")
+  kabupaten_kota   String              @map("kabupaten_kota")
+  biaya_admin      Float               @default(2500) @map("biaya_admin")
+  status_aktif     Boolean             @default(true) @map("status_aktif")
+  urutan_tampil    Int                 @default(0) @map("urutan_tampil")
+  waktu_diperbarui DateTime            @default(now()) @updatedAt @map("waktu_diperbarui")
+  aliases          PdamProvinceAlias[]
+  inquiries        PdamBillInquiry[]
+  transactions     PdamTransaction[]
+
+  @@map("pdam_companies")
+}
+
+// Normalisasi 1NF alias nama provinsi untuk pencarian fleksibel PDAM (DKI Jakarta, DIY, Sumsel, dst)
+model PdamProvinceAlias {
+  id        String      @id @default(uuid())
+  companyId String      @map("pdam_company_id")
+  company   PdamCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  alias     String      @map("alias")
+
+  @@unique([companyId, alias])
+  @@map("pdam_province_aliases")
+}
+
+// Tabel pdam_bill_inquiries (US-19 — Hasil Inquiry Pelanggan & Tagihan Air PDAM)
+model PdamBillInquiry {
+  id                    String            @id @default(uuid())
+  userId                String            @map("user_id")
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pdamCompanyId         String            @map("pdam_company_id")
+  company               PdamCompany       @relation(fields: [pdamCompanyId], references: [id], onDelete: Restrict)
+  nomor_pelanggan       String            @map("nomor_pelanggan")
+  nama_pelanggan        String            @map("nama_pelanggan")
+  alamat_pelanggan      String            @map("alamat_pelanggan")
+  golongan_tarif        String            @map("golongan_tarif")
+  periode_tagihan       String            @map("periode_tagihan")
+  pemakaian_kubik       Float             @map("pemakaian_kubik")
+  nominal_tagihan_pokok Float             @map("nominal_tagihan_pokok")
+  nominal_denda         Float             @default(0) @map("nominal_denda")
+  biaya_admin           Float             @default(2500) @map("biaya_admin")
+  total_tagihan         Float             @map("total_tagihan")
+  status_tagihan        String            @default("UNPAID") @map("status_tagihan") // UNPAID | ALREADY_PAID | NOT_FOUND
+  waktu_inquiry         DateTime          @default(now()) @map("waktu_inquiry")
+  transactions          PdamTransaction[]
+
+  @@map("pdam_bill_inquiries")
+}
+
+// Tabel pdam_transactions (US-19 — Riwayat Transaksi Pembayaran PDAM & Audit Trail)
+model PdamTransaction {
+  id                         String          @id @default(uuid())
+  userId                     String          @map("user_id")
+  user                       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pdamCompanyId              String          @map("pdam_company_id")
+  company                    PdamCompany     @relation(fields: [pdamCompanyId], references: [id], onDelete: Restrict)
+  inquiryId                  String          @map("inquiry_id")
+  inquiry                    PdamBillInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  kode_referensi_transaksi   String          @unique @map("kode_referensi_transaksi")
+  source_id                  String          @map("source_id")
+  source_name                String          @map("source_name")
+  nomor_pelanggan            String          @map("nomor_pelanggan")
+  nama_pelanggan             String          @map("nama_pelanggan")
+  wilayah_provinsi           String          @map("wilayah_provinsi")
+  alamat_pelanggan           String          @map("alamat_pelanggan")
+  golongan_tarif             String          @map("golongan_tarif")
+  periode_tagihan            String          @map("periode_tagihan")
+  pemakaian_kubik            Float           @map("pemakaian_kubik")
+  nominal_tagihan_pokok      Float           @map("nominal_tagihan_pokok")
+  nominal_denda              Float           @default(0) @map("nominal_denda")
+  biaya_admin                Float           @default(2500) @map("biaya_admin")
+  total_pembayaran           Float           @map("total_pembayaran")
+  terverifikasi_pin          Boolean         @default(true) @map("terverifikasi_pin")
+  status_transaksi           String          @default("PENDING") @map("status_transaksi") // PENDING | SUCCESS | FAILED
+  status_rekonsiliasi_refund String          @default("NOT_REQUIRED") @map("status_rekonsiliasi_refund") // NOT_REQUIRED | PENDING_REFUND | REFUNDED
+  referensi_biller_pdam      String?         @map("referensi_biller_pdam")
+  jumlah_pengecekan_pending  Int             @default(0) @map("jumlah_pengecekan_pending")
+  waktu_transaksi            DateTime        @default(now()) @map("waktu_transaksi")
+  waktu_selesai              DateTime?       @map("waktu_selesai")
+
+  @@index([userId, pdamCompanyId, nomor_pelanggan, periode_tagihan])
+  @@map("pdam_transactions")
+}
+
+// ==========================================
+// US-20: DONASI POHON (TREE DONATION & GREEN ACTION)
+// ==========================================
+
+// Tabel green_partners (US-20 — Daftar Mitra Lingkungan & Penanaman Pohon Terverifikasi)
+model GreenPartner {
+  id                              String                @id @default(uuid())
+  kode_mitra                      String                @unique @map("kode_mitra")
+  nama_mitra                      String                @map("nama_mitra")
+  legalitas_resmi                 String                @map("legalitas_resmi")
+  kontak_pic                      String                @map("kontak_pic")
+  rekening_penyaluran_terenkripsi String                @map("rekening_penyaluran_terenkripsi")
+  status_mitra                    String                @default("ACTIVE") @map("status_mitra") // ACTIVE | SUSPENDED
+  dibuat_pada                     DateTime              @default(now()) @map("dibuat_pada")
+  programs                        TreeDonationProgram[]
+  impactReports                   TreeImpactReport[]
+
+  @@map("green_partners")
+}
+
+// Tabel tree_donation_programs (US-20 — Kampanye & Tujuan Penanaman Pohon per Mitra)
+model TreeDonationProgram {
+  id                         String             @id @default(uuid())
+  slug                       String             @unique @map("slug")
+  partnerId                  String             @map("partner_id")
+  partner                    GreenPartner       @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  nama_program               String             @map("nama_program")
+  tag_program                String             @map("tag_program")
+  lokasi_program             String             @map("lokasi_program")
+  fokus_program              String             @map("fokus_program")
+  jenis_kontribusi           String             @map("jenis_kontribusi")
+  deskripsi_program          String             @map("deskripsi_program")
+  nilai_ekuivalen_per_pohon  Float              @default(10000) @map("nilai_ekuivalen_per_pohon")
+  total_dana_terkumpul       Float              @default(0) @map("total_dana_terkumpul")
+  total_pohon_terdanai       Int                @default(0) @map("total_pohon_terdanai")
+  urutan_tampil              Int                @default(0) @map("urutan_tampil")
+  status_aktif               Boolean            @default(true) @map("status_aktif")
+  donations                  TreeDonation[]
+  impactReports              TreeImpactReport[]
+
+  @@map("tree_donation_programs")
+}
+
+// Tabel tree_donations (US-20 — Catatan Transaksi Donasi Pohon Langsung & Checkout)
+model TreeDonation {
+  id                           String              @id @default(uuid())
+  userId                       String              @map("user_id")
+  user                         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  programId                    String              @map("program_id")
+  program                      TreeDonationProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+  kode_referensi_donasi        String              @unique @map("kode_referensi_donasi")
+  jenis_donasi                 String              @default("DIRECT_DONATION") @map("jenis_donasi") // CHECKOUT_DONATION | DIRECT_DONATION
+  referensi_transaksi_utama_id String?             @map("referensi_transaksi_utama_id")
+  source_id                    String              @map("source_id")
+  source_name                  String              @map("source_name")
+  nominal_donasi               Float               @map("nominal_donasi")
+  biaya_admin                  Float               @default(0) @map("biaya_admin")
+  persetujuan_opt_in_manual    Boolean             @default(true) @map("persetujuan_opt_in_manual")
+  terverifikasi_pin            Boolean             @default(true) @map("terverifikasi_pin")
+  status_pembayaran            String              @default("PENDING") @map("status_pembayaran") // PENDING | SUCCESS | FAILED
+  status_penyaluran            String?             @map("status_penyaluran") // WAITING_DISTRIBUTION | DISTRIBUTED | null
+  status_rekonsiliasi_refund   String              @default("NOT_REQUIRED") @map("status_rekonsiliasi_refund") // NOT_REQUIRED | PENDING_REFUND | REFUNDED
+  jumlah_pengecekan_pending    Int                 @default(0) @map("jumlah_pengecekan_pending")
+  waktu_donasi                 DateTime            @default(now()) @map("waktu_donasi")
+  waktu_selesai                DateTime?           @map("waktu_selesai")
+
+  @@index([userId, status_pembayaran, waktu_donasi])
+  @@map("tree_donations")
+}
+
+// Tabel tree_impact_reports (US-20 — Transparansi Penyaluran & Laporan Dampak Penanaman)
+model TreeImpactReport {
+  id                      String              @id @default(uuid())
+  programId               String              @map("program_id")
+  program                 TreeDonationProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  partnerId               String              @map("partner_id")
+  partner                 GreenPartner        @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  periode_batch           String              @map("periode_batch")
+  jumlah_dana_tersalurkan Float               @map("jumlah_dana_tersalurkan")
+  jumlah_pohon_tertanam   Int                 @map("jumlah_pohon_tertanam")
+  lokasi_tanam            String              @map("lokasi_tanam")
+  koordinat_gps           String?             @map("koordinat_gps")
+  url_bukti_tanam         String?             @map("url_bukti_tanam")
+  tanggal_rilis_laporan   DateTime            @default(now()) @map("tanggal_rilis_laporan")
+
+  @@unique([programId, periode_batch])
+  @@map("tree_impact_reports")
+}
+
+// ==========================================
+// US-23: WITHDRAW SALDO UTAMA U-LET (BARCODE & CODE-BASED)
+// ==========================================
+
+// Tabel withdraw_methods (US-23 — Daftar Metode Penarikan Tunai Retail & ATM Tanpa Kartu)
+model WithdrawMethod {
+  id                String                @id @default(uuid())
+  kode_metode       String                @unique @map("kode_metode") // INDOMARET | ALFAMART | ATM_BANK
+  nama_metode       String                @map("nama_metode")
+  jenis_layanan     String                @map("jenis_layanan")
+  kode_awalan       String                @default("WD") @map("kode_awalan")
+  mendukung_barcode Boolean               @default(true) @map("mendukung_barcode")
+  batas_minimum     Float                 @default(1) @map("batas_minimum")
+  batas_maksimum    Float                 @default(10000000) @map("batas_maksimum")
+  biaya_admin       Float                 @default(0) @map("biaya_admin")
+  urutan_tampil     Int                   @default(0) @map("urutan_tampil")
+  status_aktif      Boolean               @default(true) @map("status_aktif")
+  transactions      WithdrawTransaction[]
+
+  @@map("withdraw_methods")
+}
+
+// Tabel withdraw_transactions (US-23 — Transaksi Tarik Tunai Kode & Barcode Saldo Utama)
+model WithdrawTransaction {
+  id                       String              @id @default(uuid())
+  userId                   String              @map("user_id")
+  user                     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  withdrawMethodId         String              @map("withdraw_method_id")
+  method                   WithdrawMethod      @relation(fields: [withdrawMethodId], references: [id], onDelete: Restrict)
+  kode_referensi           String              @unique @map("kode_referensi")
+  kode_transaksi_penarikan String              @unique @map("kode_transaksi_penarikan")
+  data_barcode             String?             @map("data_barcode")
+  nominal_penarikan        Float               @map("nominal_penarikan")
+  biaya_admin              Float               @default(0) @map("biaya_admin")
+  total_saldo_ditahan      Float               @map("total_saldo_ditahan")
+  terverifikasi_pin        Boolean             @default(true) @map("terverifikasi_pin")
+  dana_ditahan             Boolean             @default(false) @map("dana_ditahan")
+  status_transaksi         String              @default("PENDING") @map("status_transaksi") // PENDING | SUCCESS | EXPIRED | FAILED | CANCELLED
+  status_refund            String              @default("NOT_REQUIRED") @map("status_refund") // NOT_REQUIRED | PENDING_REFUND | REFUNDED
+  waktu_dibuat             DateTime            @default(now()) @map("waktu_dibuat")
+  waktu_kadaluarsa         DateTime            @map("waktu_kadaluarsa")
+  waktu_dicairkan          DateTime?           @map("waktu_dicairkan")
+  refundLogs               WithdrawRefundLog[]
+
+  @@index([userId, status_transaksi, waktu_dibuat])
+  @@map("withdraw_transactions")
+}
+
+// Tabel withdraw_refund_logs (US-23 — Log Pengecekan Mitra & Pengembalian Dana Otomatis)
+model WithdrawRefundLog {
+  id                      String              @id @default(uuid())
+  withdrawTransactionId   String              @map("withdraw_transaction_id")
+  transaction             WithdrawTransaction @relation(fields: [withdrawTransactionId], references: [id], onDelete: Cascade)
+  userId                  String              @map("user_id")
+  user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nominal_dikembalikan    Float               @map("nominal_dikembalikan")
+  status_pengecekan_mitra String              @map("status_pengecekan_mitra") // UNUSED_CONFIRMED | IN_PROGRESS | CANCELLED_BY_USER
+  status_eksekusi_refund  String              @map("status_eksekusi_refund") // SUCCESS | FAILED | SKIPPED
+  waktu_refund            DateTime            @default(now()) @map("waktu_refund")
+
+  @@index([withdrawTransactionId])
+  @@map("withdraw_refund_logs")
+}
+
+// ==========================================
+// US-21: RIWAYAT TRANSAKSI MULTI-WALLET & AUDIT LOG
+// ==========================================
+
+// Tabel unified_transactions (US-21 — Mutasi Gabungan Lintas Sumber Dana)
+model UnifiedTransaction {
+  id                     String                       @id @default(uuid())
+  userId                 String                       @map("user_id")
+  user                   User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kode_transaksi_unik    String                       @unique @map("kode_transaksi_unik")
+  group_id               String?                      @map("group_id")
+  top_up_owner           String?                      @map("top_up_owner")
+  jenis_transaksi        String                       @map("jenis_transaksi")
+  kategori_transaksi     String                       @map("kategori_transaksi")
+  sumber_data            String                       @default("ULET_INTERNAL_EXECUTION") @map("sumber_data") // ULET_INTERNAL_EXECUTION | EXTERNAL_EWALLET_SYNC
+  nama_pihak_terkait     String                       @map("nama_pihak_terkait")
+  arah_arus_dana         String                       @map("arah_arus_dana") // INFLOW | OUTFLOW
+  nominal_total          Float                        @map("nominal_total")
+  apakah_multi_source    Boolean                      @default(false) @map("apakah_multi_source")
+  status_penyelesaian    String                       @default("SNAP_SETTLED") @map("status_penyelesaian") // SNAP_SETTLED | PENDING | FAILED | REFUNDED
+  receipt_payload        String?                      @map("receipt_payload")
+  waktu_transaksi        DateTime                     @map("waktu_transaksi")
+  waktu_disinkronkan     DateTime                     @default(now()) @map("waktu_disinkronkan")
+  breakdowns             TransactionWalletBreakdown[]
+
+  @@index([userId, waktu_transaksi])
+  @@map("unified_transactions")
+}
+
+// Tabel transaction_wallet_breakdowns (US-21 — Rincian Pemotongan/Penerimaan per Wallet)
+model TransactionWalletBreakdown {
+  id                            String                 @id @default(uuid())
+  unifiedTransactionId          String                 @map("unified_transaction_id")
+  unifiedTransaction            UnifiedTransaction     @relation(fields: [unifiedTransactionId], references: [id], onDelete: Cascade)
+  userId                        String                 @map("user_id")
+  user                          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId                  String?                @map("connection_id")
+  connection                    UserEwalletConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  kode_provider                 String                 @map("kode_provider") // GOPAY | OVO | DANA | SHOPEEPAY | ULET_MAIN
+  nama_provider                 String                 @map("nama_provider")
+  nominal_porsi                 Float                  @map("nominal_porsi")
+  referensi_settlement_provider String                 @map("referensi_settlement_provider")
+  urutan_tampilan               Int                    @default(0) @map("urutan_tampilan")
+
+  @@index([unifiedTransactionId, urutan_tampilan])
+  @@map("transaction_wallet_breakdowns")
+}
+
+// Tabel mutation_export_logs (US-21 — Log Ekspor Laporan Mutasi & Resi Digital)
+model MutationExportLog {
+  id                        String    @id @default(uuid())
+  userId                    String    @map("user_id")
+  user                      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jenis_ekspor              String    @map("jenis_ekspor") // MUTATION_REPORT | SINGLE_RECEIPT
+  format_dokumen            String    @map("format_dokumen") // PDF | CSV | PNG
+  tipe_filter_tanggal       String    @map("tipe_filter_tanggal") // ALL | DATE | MONTH | YEAR | PRESET_7D | PRESET_30D | PRESET_90D | CUSTOM_RANGE | SINGLE_TX
+  kategori_filter           String?   @map("kategori_filter")
+  tanggal_mulai_filter      DateTime? @map("tanggal_mulai_filter")
+  tanggal_akhir_filter      DateTime? @map("tanggal_akhir_filter")
+  total_transaksi_terekspor Int       @map("total_transaksi_terekspor")
+  waktu_unduh               DateTime  @default(now()) @map("waktu_unduh")
+
+  @@index([userId, waktu_unduh])
+  @@map("mutation_export_logs")
 }

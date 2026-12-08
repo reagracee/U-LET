@@ -13,14 +13,17 @@ import NewsInsightSection from "./NewsInsightSection";
 import QrisFab from "./QrisFab";
 import DashboardModals from "./DashboardModals";
 import { DashboardData, DashboardModalType } from "../types";
-import { TransferContainer } from "@/modules/transfer";
-import { TopupContainer } from "@/modules/top up";
-import { QrisRecommendationModal } from "@/modules/ai recommendation";
-import { SplitBillContainer } from "@/modules/split bill";
-import { PulsaContainer } from "@/modules/top up pulsa";
-import { DataPackageContainer } from "@/modules/top up paket data";
-import { GameContainer } from "@/modules/top up game";
-import { PlnContainer } from "@/modules/top up PLN";
+import { TransferContainer } from "@/modules/transfer/components/TransferContainer";
+import { TopupContainer } from "@/modules/top up/components/TopupContainer";
+import { QrisRecommendationModal } from "@/modules/ai recommendation/components/QrisRecommendationModal";
+import { SplitBillContainer } from "@/modules/split bill/components/SplitBillContainer";
+import { PulsaContainer } from "@/modules/top up pulsa/components/PulsaContainer";
+import { DataPackageContainer } from "@/modules/top up paket data/components/DataPackageContainer";
+import { GameContainer } from "@/modules/top up game/components/GameContainer";
+import { PlnContainer } from "@/modules/top up PLN/components/PlnContainer";
+import { PdamContainer } from "@/modules/top up PDAM/components/PdamContainer";
+import { DonasiPohonContainer } from "@/modules/donasi pohon/components/DonasiPohonContainer";
+import { WithdrawContainer } from "@/modules/withdraw/components/WithdrawContainer";
 
 export const DashboardContainer: React.FC = () => {
   const router = useRouter();
@@ -33,17 +36,6 @@ export const DashboardContainer: React.FC = () => {
 
   // Ambil tanggal hari ini dalam bahasa Indonesia (WF 5: Keterangan Hari sejajar Welcome Greeting)
   const [formattedDate, setFormattedDate] = useState<string>("Senin, 16 November 2026");
-
-  useEffect(() => {
-    const today = new Date();
-    const options: Intl.DateTimeFormatOptions = {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    };
-    setFormattedDate(today.toLocaleDateString("id-ID", options));
-  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -99,7 +91,18 @@ export const DashboardContainer: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    const timer = setTimeout(() => {
+      const today = new Date();
+      const options: Intl.DateTimeFormatOptions = {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      };
+      setFormattedDate(today.toLocaleDateString("id-ID", options));
+      void fetchDashboardData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   // Toggle Mode Sensor Mata Saldo (AC-03)
@@ -336,6 +339,12 @@ export const DashboardContainer: React.FC = () => {
                 setActiveModal("game");
               } else if (serviceName === "Listrik PLN") {
                 setActiveModal("pln");
+              } else if (serviceName === "Air PDAM") {
+                setActiveModal("pdam");
+              } else if (serviceName === "Donasi Pohon") {
+                setActiveModal("donasi-pohon");
+              } else if (serviceName === "Withdraw") {
+                setActiveModal("withdraw");
               } else if (serviceName === "QRIS" || serviceName === "Scan QRIS") {
                 router.push("/qris");
               } else {
@@ -349,7 +358,7 @@ export const DashboardContainer: React.FC = () => {
             {/* Ringkasan Riwayat Transaksi */}
             <RecentTransactionsWidget
               activities={data.activities}
-              onViewAll={() => showToast("Membuka Riwayat Mutasi Lengkap")}
+              onViewAll={() => router.push("/riwayat-transaksi")}
             />
 
             {/* Ringkasan Subscription Reminder (Kalender) */}
@@ -454,6 +463,42 @@ export const DashboardContainer: React.FC = () => {
       {/* Top Up PLN Full Modal (US-18) */}
       <PlnContainer
         isOpen={activeModal === "pln"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Pembayaran PDAM Full Modal (US-19) */}
+      <PdamContainer
+        isOpen={activeModal === "pdam"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Donasi Pohon Full Modal (US-20) */}
+      <DonasiPohonContainer
+        isOpen={activeModal === "donasi-pohon"}
+        onClose={() => {
+          setActiveModal(null);
+          fetchDashboardData();
+        }}
+        onSuccess={() => {
+          fetchDashboardData();
+        }}
+      />
+
+      {/* Withdraw Full Modal (US-23) */}
+      <WithdrawContainer
+        isOpen={activeModal === "withdraw"}
         onClose={() => {
           setActiveModal(null);
           fetchDashboardData();

@@ -131,7 +131,11 @@ export async function seedPromosData() {
   console.log(`✓ ${SEED_PROMOS.length} promo penyedia tersimpan.`);
 }
 
-if (require.main === module) {
+if (
+  typeof require !== "undefined" &&
+  typeof module !== "undefined" &&
+  require.main === module
+) {
   seedPromosData()
     .catch((e) => {
       console.error(e);

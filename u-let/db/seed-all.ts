@@ -9,6 +9,10 @@ import { seedPulsaData } from "./seed-pulsa";
 import { seedDataPackageData } from "./seed-paket-data";
 import { seedGameData } from "./seed-game";
 import { seedPlnData } from "./seed-pln";
+import { seedPdamData } from "./seed-pdam";
+import { seedDonasiPohonData } from "./seed-donasi-pohon";
+import { seedWithdrawData } from "./seed-withdraw";
+import { seedRiwayatTransaksiData } from "./seed-riwayat-transaksi";
 import { seedNewsData } from "./seed-news";
 import bcrypt from "bcryptjs";
 
@@ -88,6 +92,10 @@ async function main() {
   await seedDataPackageData();
   await seedGameData();
   await seedPlnData();
+  await seedPdamData();
+  await seedDonasiPohonData();
+  await seedWithdrawData();
+  await seedRiwayatTransaksiData();
   await seedNewsData();
 
   console.log("\n=== SEEDING SELESAI ===");

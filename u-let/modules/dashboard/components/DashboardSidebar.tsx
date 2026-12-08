@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 
@@ -18,6 +19,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenVault,
   subscriptionCount,
 }) => {
+  const router = useRouter();
   const [fetchedCount, setFetchedCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -69,7 +71,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             if (activeView === "dashboard") {
               setActiveView("dashboard");
             } else {
-              window.location.href = "/dashboard";
+              router.push("/dashboard");
             }
           }}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${activeView === "dashboard"
@@ -89,7 +91,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             if (activeView === "akun-tertaut") {
               onOpenVault();
             } else {
-              window.location.href = "/akun-tertaut";
+              router.push("/akun-tertaut");
             }
           }}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${activeView === "akun-tertaut"
@@ -107,7 +109,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         <button
           type="button"
           onClick={() => {
-            window.location.href = "/smart-budgeting";
+            router.push("/smart-budgeting");
           }}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "budget"
@@ -122,22 +124,26 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           <span>Smart Budgeting</span>
         </button>
 
-        <button
-          type="button"
+        <Link
+          href="/riwayat-transaksi"
           onClick={() => setActiveView("transactions")}
-          className="w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold text-[#c2d8d2] hover:bg-white/10 hover:text-white transition-all"
+          className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
+            activeView === "transactions"
+              ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
+              : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
+          }`}
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5M12 7v5l3 2" />
           </svg>
           <span>Riwayat Transaksi</span>
-        </button>
+        </Link>
 
         <button
           type="button"
           onClick={() => {
-            window.location.href = "/subscription-reminder";
+            router.push("/subscription-reminder");
           }}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "subscriptions"
@@ -183,7 +189,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             if (activeView === "faq") {
               setActiveView("faq");
             } else {
-              window.location.href = "/faq";
+              router.push("/faq");
             }
           }}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
@@ -214,7 +220,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               if (activeView === "faq") {
                 // already on faq
               } else {
-                window.location.href = "/faq";
+                router.push("/faq");
               }
             }}
             className="w-full text-center bg-[#7ed957]/15 hover:bg-[#7ed957]/25 text-[#cbf6b2] text-[10px] font-bold py-1.5 px-2.5 rounded-lg transition-colors"

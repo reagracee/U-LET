@@ -102,7 +102,11 @@ export async function seedFaqData() {
   console.log("Seeding FAQ selesai dengan sukses!");
 }
 
-if (require.main === module) {
+if (
+  typeof require !== "undefined" &&
+  typeof module !== "undefined" &&
+  require.main === module
+) {
   seedFaqData()
     .then(async () => {
       await prisma.$disconnect();

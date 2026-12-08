@@ -1,6 +1,5 @@
 export * from "./types";
 export * from "./schemas/dashboard.schema";
-export * from "./services/dashboard.service";
 export * from "./components/DashboardSidebar";
 export * from "./components/DashboardHeader";
 export * from "./components/HeroLiquidityCard";

@@ -160,7 +160,11 @@ export async function seedBudgetData() {
   console.log("Seeding Smart Budgeting selesai dengan sukses!");
 }
 
-if (require.main === module) {
+if (
+  typeof require !== "undefined" &&
+  typeof module !== "undefined" &&
+  require.main === module
+) {
   seedBudgetData()
     .then(async () => {
       await prisma.$disconnect();

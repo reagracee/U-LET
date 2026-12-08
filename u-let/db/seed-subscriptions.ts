@@ -18,7 +18,11 @@ export async function seedSubscriptionsData() {
   console.log("✓ Data Subscription Reminder demo tersimpan.");
 }
 
-if (require.main === module) {
+if (
+  typeof require !== "undefined" &&
+  typeof module !== "undefined" &&
+  require.main === module
+) {
   seedSubscriptionsData()
     .then(async () => {
       await prisma.$disconnect();

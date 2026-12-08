@@ -5,7 +5,6 @@ export {
   queryBudgetSchema,
   type QueryBudgetInput,
 } from "./schemas/budget.schema";
-export * from "./services/budget.service";
 export * from "./components/BudgetSidebar";
 export * from "./components/BudgetHeader";
 export * from "./components/BudgetHeadingSection";

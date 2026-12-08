@@ -206,6 +206,9 @@ export class BudgetService {
       dataPackageTxs,
       gameTopupTxs,
       plnTxs,
+      pdamTxs,
+      treeDonations,
+      withdrawTxs,
       splitBillPayments,
     ] = await Promise.all([
       prisma.budgetExpenseRecord.findMany({
@@ -294,6 +297,42 @@ export class BudgetService {
           total_pembayaran: true,
         },
       }),
+      prisma.pdamTransaction.findMany({
+        where: {
+          userId,
+          status_transaksi: "SUCCESS",
+          waktu_transaksi: { gte: startRange, lte: endRange },
+        },
+        select: {
+          id: true,
+          kode_referensi_transaksi: true,
+          total_pembayaran: true,
+        },
+      }),
+      prisma.treeDonation.findMany({
+        where: {
+          userId,
+          status_pembayaran: "SUCCESS",
+          waktu_donasi: { gte: startRange, lte: endRange },
+        },
+        select: {
+          id: true,
+          kode_referensi_donasi: true,
+          nominal_donasi: true,
+        },
+      }),
+      prisma.withdrawTransaction.findMany({
+        where: {
+          userId,
+          status_transaksi: "SUCCESS",
+          waktu_dicairkan: { gte: startRange, lte: endRange },
+        },
+        select: {
+          id: true,
+          kode_referensi: true,
+          total_saldo_ditahan: true,
+        },
+      }),
       prisma.splitBillPayment.findMany({
         where: {
           payerUserId: userId,
@@ -343,6 +382,24 @@ export class BudgetService {
       addExpense("Tagihan", pln.total_pembayaran, [
         pln.kode_referensi_transaksi,
         pln.id,
+      ]);
+    }
+    for (const pdam of pdamTxs) {
+      addExpense("Tagihan", pdam.total_pembayaran, [
+        pdam.kode_referensi_transaksi,
+        pdam.id,
+      ]);
+    }
+    for (const donation of treeDonations) {
+      addExpense("Sosial & Keluarga", donation.nominal_donasi, [
+        donation.kode_referensi_donasi,
+        donation.id,
+      ]);
+    }
+    for (const wd of withdrawTxs) {
+      addExpense("Lainnya", wd.total_saldo_ditahan, [
+        wd.kode_referensi,
+        wd.id,
       ]);
     }
     for (const s of splitBillPayments) {

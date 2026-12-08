@@ -86,7 +86,11 @@ export async function seedQrisPromosData() {
   console.log(`✓ ${SEED_QRIS_PROMOS.length} promo QRIS tersimpan.`);
 }
 
-if (require.main === module) {
+if (
+  typeof require !== "undefined" &&
+  typeof module !== "undefined" &&
+  require.main === module
+) {
   seedQrisPromosData()
     .catch((e) => {
       console.error(e);
