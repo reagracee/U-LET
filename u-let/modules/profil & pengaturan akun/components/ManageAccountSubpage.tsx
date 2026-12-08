@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { UserProfileData, ChangePinInput } from "../types";
@@ -115,7 +115,7 @@ export const ManageAccountSubpage: React.FC<ManageAccountSubpageProps> = ({
           <span className="text-[10px] tracking-[0.16em] uppercase font-extrabold text-[#009339] block mb-1">
             ACCOUNT MANAGEMENT
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#022f3a] font-['Raleway'] leading-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#022f3a] font-heading leading-tight">
             Kelola Akun
           </h1>
           <p className="text-xs text-[#71858a] mt-0.5">
@@ -235,7 +235,7 @@ export const ManageAccountSubpage: React.FC<ManageAccountSubpageProps> = ({
             <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase block mb-1">
               SECURITY PIN
             </span>
-            <h2 className="text-xl sm:text-2xl font-black font-['Raleway'] text-[#022f3a] tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-black font-heading text-[#022f3a] tracking-tight">
               Ubah PIN Keamanan
             </h2>
             <p className="text-xs text-[#718784] mt-1 mb-5 leading-relaxed">
@@ -386,7 +386,7 @@ export const ManageAccountSubpage: React.FC<ManageAccountSubpageProps> = ({
               <AlertTriangle className="w-7 h-7 stroke-[2.2]" />
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-black font-['Raleway'] text-[#022f3a]">
+            <h2 className="text-xl sm:text-2xl font-black font-heading text-[#022f3a]">
               Hapus Akun U-LET?
             </h2>
 

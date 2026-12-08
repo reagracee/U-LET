@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2, ArrowLeft } from "lucide-react";
 import { Step3PinSchema } from "../schemas/registrasi.schema";
 import { RegistrationFormData } from "../types";
@@ -25,6 +25,55 @@ export default function Step3PinCreate({
   const [showPin, setShowPin] = useState(false);
   const [showConfirmPin, setShowConfirmPin] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const subStageRef = useRef(subStage);
+  const pinInputRef = useRef<HTMLInputElement>(null);
+  const confirmPinInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    subStageRef.current = subStage;
+    if (subStage === "create") {
+      pinInputRef.current?.focus();
+    } else {
+      confirmPinInputRef.current?.focus();
+    }
+  }, [subStage]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isLoading) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) {
+        return;
+      }
+
+      const field = subStageRef.current === "create" ? "pin" : "confirmPin";
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setValidationError(null);
+        setFormData((prev) => ({
+          ...prev,
+          [field]: prev[field].length < 6 ? prev[field] + e.key : prev[field],
+        }));
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setValidationError(null);
+        setFormData((prev) => ({
+          ...prev,
+          [field]: prev[field].slice(0, -1),
+        }));
+      } else if (e.key === "Delete" || e.key === "Escape") {
+        e.preventDefault();
+        setValidationError(null);
+        setFormData((prev) => ({
+          ...prev,
+          [field]: "",
+        }));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isLoading, setFormData]);
 
   // Lanjut dari Buat PIN ke Konfirmasi PIN
   const handleNextToConfirm = (e: React.FormEvent) => {
@@ -72,7 +121,7 @@ export default function Step3PinCreate({
           <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase block mb-1">
             LANGKAH 03 · KEAMANAN PIN
           </span>
-          <h1 className="font-['Raleway'] font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
+          <h1 className="font-heading font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
             Buat PIN keamanan
           </h1>
           <p className="text-xs sm:text-sm text-[#7c9091] leading-relaxed">
@@ -96,6 +145,7 @@ export default function Step3PinCreate({
 
           <div className="relative max-w-[320px] mx-auto">
             <input
+              ref={pinInputRef}
               id="pinCode"
               type={showPin ? "text" : "password"}
               inputMode="numeric"
@@ -109,7 +159,7 @@ export default function Step3PinCreate({
                 setValidationError(null);
               }}
               placeholder="••••••"
-              className="w-full text-center text-2xl sm:text-3xl font-black font-mono tracking-[0.5em] py-3.5 pl-10 pr-12 rounded-2xl border border-[#dce8de] bg-[#fbfdf9] text-[#022f3a] outline-none focus:border-[#009339] focus:ring-4 focus:ring-[#7ed957]/20 transition-all shadow-inner placeholder:text-[#9aabab]"
+              className="w-full text-center text-2xl sm:text-3xl font-black font-sans tabular-nums tracking-[0.5em] py-3.5 pl-10 pr-12 rounded-2xl border border-[#dce8de] bg-[#fbfdf9] text-[#022f3a] outline-none focus:border-[#009339] focus:ring-4 focus:ring-[#7ed957]/20 transition-all shadow-inner placeholder:text-[#9aabab]"
             />
             {/* Eye toggle button inside input box (MU 2 & Login PIN pattern) */}
             <button
@@ -157,7 +207,7 @@ export default function Step3PinCreate({
         <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase block mb-1">
           LANGKAH 03 · KONFIRMASI PIN
         </span>
-        <h1 className="font-['Raleway'] font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
+        <h1 className="font-heading font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
           Konfirmasi PIN
         </h1>
         <p className="text-xs sm:text-sm text-[#7c9091] leading-relaxed">
@@ -180,6 +230,7 @@ export default function Step3PinCreate({
 
         <div className="relative max-w-[320px] mx-auto">
           <input
+            ref={confirmPinInputRef}
             id="confirmPinCode"
             type={showConfirmPin ? "text" : "password"}
             inputMode="numeric"
@@ -193,7 +244,7 @@ export default function Step3PinCreate({
               setValidationError(null);
             }}
             placeholder="••••••"
-            className="w-full text-center text-2xl sm:text-3xl font-black font-mono tracking-[0.5em] py-3.5 pl-10 pr-12 rounded-2xl border border-[#dce8de] bg-[#fbfdf9] text-[#022f3a] outline-none focus:border-[#009339] focus:ring-4 focus:ring-[#7ed957]/20 transition-all shadow-inner placeholder:text-[#9aabab]"
+            className="w-full text-center text-2xl sm:text-3xl font-black font-sans tabular-nums tracking-[0.5em] py-3.5 pl-10 pr-12 rounded-2xl border border-[#dce8de] bg-[#fbfdf9] text-[#022f3a] outline-none focus:border-[#009339] focus:ring-4 focus:ring-[#7ed957]/20 transition-all shadow-inner placeholder:text-[#9aabab]"
           />
           {/* Eye toggle button inside input box */}
           <button

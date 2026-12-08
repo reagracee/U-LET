@@ -167,7 +167,13 @@ export class DashboardService {
     const [profileRecord, subData] = await Promise.all([
       prisma.userProfile.findUnique({
         where: { userId: user.id },
-        select: { url_foto_profil: true },
+        select: {
+          nama_lengkap: true,
+          email: true,
+          nomor_hp: true,
+          status_kyc: true,
+          url_foto_profil: true,
+        },
       }),
       SubscriptionService.getDashboardPayload(user.id),
     ]);
@@ -185,10 +191,10 @@ export class DashboardService {
     return {
       user: {
         id: user.id,
-        nama: user.nama || "Pengguna U-LET",
-        nomorHp: user.nomor_hp || localPhone,
-        email: user.email,
-        statusKyc: user.status_kyc,
+        nama: profileRecord?.nama_lengkap || user.nama || "Pengguna U-LET",
+        nomorHp: profileRecord?.nomor_hp || user.nomor_hp || localPhone,
+        email: profileRecord?.email || user.email,
+        statusKyc: Boolean(user.status_kyc || profileRecord?.status_kyc === "VERIFIED"),
         limitTransaksi: user.limit_transaksi,
         urlFotoProfil: profileRecord?.url_foto_profil || null,
       },

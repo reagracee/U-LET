@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -301,7 +301,7 @@ export const ProfileContainer: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#edf3e9] font-['Roboto',Arial,sans-serif] text-[#022f3a]">
+    <div className="min-h-screen bg-[#edf3e9] font-sans text-[#022f3a]">
       {/* Toast Notifikasi */}
       {toastMessage && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-[#073f43] text-white text-xs font-bold shadow-xl border border-white/20 animate-fadeIn">

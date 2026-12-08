@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Check, Clock, X } from "lucide-react";
@@ -100,11 +100,11 @@ export const Step7DonasiResult: React.FC<Step7DonasiResultProps> = ({
             )}
           </div>
 
-          <h2 className="font-raleway text-[20px] font-extrabold text-[#022f3a] mb-2">
+          <h2 className="font-heading text-[20px] font-extrabold text-[#022f3a] mb-2">
             {statusTitle}
           </h2>
 
-          <div className="font-raleway text-[28px] font-extrabold text-[#022f3a]">
+          <div className="font-heading text-[28px] font-extrabold text-[#022f3a]">
             {formatDonasiMoney(donation.amount)}
           </div>
           <div className="text-[12.5px] text-[#607b7e] mt-1">

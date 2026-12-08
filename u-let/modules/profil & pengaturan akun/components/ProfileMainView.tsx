@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -71,7 +71,7 @@ export const ProfileMainView: React.FC<ProfileMainViewProps> = ({
           <span className="text-[10px] tracking-[0.16em] uppercase font-extrabold text-[#009339] block mb-1">
             PROFILE &amp; SECURITY
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#022f3a] font-['Raleway'] leading-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#022f3a] font-heading leading-tight">
             Profil Saya
           </h1>
           <p className="text-xs text-[#71858a] mt-0.5">
@@ -99,7 +99,7 @@ export const ProfileMainView: React.FC<ProfileMainViewProps> = ({
             <span className="text-[10px] font-extrabold tracking-wider uppercase text-[#009339] bg-[#e7f5e0] px-2 py-0.5 rounded-md inline-block">
               User Profile
             </span>
-            <h2 className="text-lg sm:text-xl font-extrabold font-['Raleway'] text-[#022f3a]">
+            <h2 className="text-lg sm:text-xl font-extrabold font-heading text-[#022f3a]">
               {profile.namaLengkap}
             </h2>
 
@@ -226,7 +226,7 @@ export const ProfileMainView: React.FC<ProfileMainViewProps> = ({
       <section aria-label="Menu pengelolaan profil" className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Kolom Kiri: Kelola Akun */}
         <div className="p-5 rounded-2xl bg-white border border-[#dce8de] shadow-xs space-y-2">
-          <h3 className="text-sm font-extrabold font-['Raleway'] text-[#022f3a] mb-3 px-1">
+          <h3 className="text-sm font-extrabold font-heading text-[#022f3a] mb-3 px-1">
             Kelola Akun
           </h3>
 
@@ -287,7 +287,7 @@ export const ProfileMainView: React.FC<ProfileMainViewProps> = ({
 
         {/* Kolom Kanan: Pengaturan */}
         <div className="p-5 rounded-2xl bg-white border border-[#dce8de] shadow-xs space-y-2">
-          <h3 className="text-sm font-extrabold font-['Raleway'] text-[#022f3a] mb-3 px-1">
+          <h3 className="text-sm font-extrabold font-heading text-[#022f3a] mb-3 px-1">
             Pengaturan
           </h3>
 
@@ -354,7 +354,7 @@ export const ProfileMainView: React.FC<ProfileMainViewProps> = ({
         aria-label="Beri rating"
         className="w-full p-5 sm:p-6 rounded-2xl bg-white border border-[#dce8de] shadow-xs text-center space-y-3"
       >
-        <h3 className="text-sm sm:text-base font-extrabold font-['Raleway'] text-[#022f3a]">
+        <h3 className="text-sm sm:text-base font-extrabold font-heading text-[#022f3a]">
           Beri rating
         </h3>
         <p className="text-xs text-[#71858a]">

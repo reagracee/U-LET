@@ -217,7 +217,7 @@ export const RiwayatContainer: React.FC = () => {
       />
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="md:ml-[238px] flex-1 min-w-0 flex flex-col">
         {/* Stay-at-top Header */}
         <header className="sticky top-0 z-30 h-[64px] bg-white/95 backdrop-blur-sm border-b border-[#e5ede6] px-4 sm:px-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -231,8 +231,6 @@ export const RiwayatContainer: React.FC = () => {
             </button>
 
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[12.5px] text-[#6a8185] truncate">
-              <span>Workspace</span>
-              <span>/</span>
               <b className="font-bold text-[#022f3a]">Riwayat Transaksi</b>
             </span>
           </div>
@@ -281,7 +279,7 @@ export const RiwayatContainer: React.FC = () => {
               <span className="block text-[11px] font-extrabold tracking-[0.12em] text-[#009339] uppercase mb-1">
                 ACTIVITY &amp; AUDIT LOG
               </span>
-              <h1 className="font-raleway text-[26px] sm:text-[30px] font-extrabold text-[#022f3a] leading-tight">
+              <h1 className="font-heading text-[26px] sm:text-[30px] font-extrabold text-[#022f3a] leading-tight">
                 Riwayat Transaksi
               </h1>
               <p className="text-[13.5px] text-[#5c7579] mt-1">
@@ -294,7 +292,7 @@ export const RiwayatContainer: React.FC = () => {
                 <small className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#6d8387]">
                   Total Pengeluaran
                 </small>
-                <strong className="font-raleway text-[16px] sm:text-[18px] font-extrabold text-[#b63c33]">
+                <strong className="font-heading text-[16px] sm:text-[18px] font-extrabold text-[#b63c33]">
                   −{formatRupiahPlain(totals.debit)}
                 </strong>
               </div>
@@ -302,7 +300,7 @@ export const RiwayatContainer: React.FC = () => {
                 <small className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#6d8387]">
                   Total Pemasukan
                 </small>
-                <strong className="font-raleway text-[16px] sm:text-[18px] font-extrabold text-[#009339]">
+                <strong className="font-heading text-[16px] sm:text-[18px] font-extrabold text-[#009339]">
                   +{formatRupiahPlain(totals.credit)}
                 </strong>
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 
 interface Step5PinProps {
   amount: number;
@@ -39,7 +39,7 @@ export const Step5Pin: React.FC<Step5PinProps> = ({
     }
   };
 
-  const handleConfirm = async () => {
+  const handleConfirm = useCallback(async () => {
     if (pin.length !== 6) {
       showToast("Masukkan 6 digit PIN transaksi.");
       return;
@@ -48,19 +48,36 @@ export const Step5Pin: React.FC<Step5PinProps> = ({
     setIsSubmitting(true);
     try {
       await onSubmitPin(pin, simulateFailure);
-    } catch (err: any) {
-      showToast(err.message || "Gagal memproses transaksi.");
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal memproses transaksi."
+      );
       setPin("");
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [pin, showToast, onSubmitPin, simulateFailure]);
+
+  const pinLengthRef = useRef(0);
+  const confirmRef = useRef(handleConfirm);
+  const submittingRef = useRef(isSubmitting);
+
+  useEffect(() => {
+    pinLengthRef.current = pin.length;
+  }, [pin]);
+  useEffect(() => {
+    confirmRef.current = handleConfirm;
+  }, [handleConfirm]);
+  useEffect(() => {
+    submittingRef.current = isSubmitting;
+  }, [isSubmitting]);
 
   // Keyboard listener for 0-9, Backspace, Delete/Escape, Enter
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isSubmitting) return;
-      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
+      if (submittingRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)) {
         if ((e.target as HTMLElement).getAttribute("type") !== "checkbox") return;
       }
 
@@ -73,17 +90,15 @@ export const Step5Pin: React.FC<Step5PinProps> = ({
       } else if (e.key === "Delete" || e.key === "Escape") {
         e.preventDefault();
         setPin("");
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && pinLengthRef.current === 6) {
         e.preventDefault();
-        if (pin.length === 6) {
-          handleConfirm();
-        }
+        void confirmRef.current();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [pin, isSubmitting, simulateFailure]);
+  }, []);
 
   return (
     <div className="pin-card max-w-[450px] mx-auto text-center space-y-4 animate-fadeIn">

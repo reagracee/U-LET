@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { BrandLogo } from "@/components/brand";
@@ -21,7 +21,7 @@ export default function RegistrationAside() {
           <span>✦</span> SATU DOMPET. BANYAK KEMUNGKINAN.
         </div>
 
-        <h2 className="font-['Raleway'] font-black text-2xl sm:text-3xl lg:text-4xl leading-tight text-white mb-4">
+        <h2 className="font-heading font-black text-2xl sm:text-3xl lg:text-4xl leading-tight text-white mb-4">
           Kelola berbagai saldo <br className="hidden sm:inline" />
           <span className="text-[#7ed957]">dalam satu tempat.</span>
         </h2>

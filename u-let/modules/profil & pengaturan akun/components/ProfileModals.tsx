@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Globe, Check, AlertTriangle, Send, LogOut } from "lucide-react";
+import { X, Globe, Check, Send, LogOut } from "lucide-react";
+import { UletPolicyContent } from "@/components/legal/UletPolicyContent";
 import { LanguagePreference } from "../types";
 
 interface ProfileModalsProps {
@@ -37,29 +38,18 @@ export const ProfileModals: React.FC<ProfileModalsProps> = ({
     <div className="fixed inset-0 z-50 bg-[#011d23]/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
       {/* 1. MODAL SYARAT & KETENTUAN */}
       {activeModal === "terms" && (
-        <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#dce8de] overflow-hidden max-h-[85vh] flex flex-col animate-scaleUp">
+        <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-[#dce8de] overflow-hidden max-h-[88vh] flex flex-col animate-scaleUp">
           <div className="p-4 sm:p-5 border-b border-[#edf2ed] flex items-center justify-between bg-[#fbfdfa]">
             <div>
               <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase">LEGAL U-LET</span>
-              <h3 className="text-base font-extrabold font-['Raleway'] text-[#022f3a]">Syarat &amp; Ketentuan</h3>
+              <h3 className="text-base font-extrabold font-heading text-[#022f3a]">Syarat dan Ketentuan Penggunaan U-LET</h3>
             </div>
             <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg bg-[#f1f5ef] text-[#5e7779] flex items-center justify-center hover:bg-[#e4ede1] cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="p-5 overflow-y-auto space-y-4 text-xs text-[#526a6d] leading-relaxed">
-            <section className="space-y-1">
-              <strong className="text-xs text-[#022f3a]">1. Ketentuan Umum Layanan</strong>
-              <p>Platform U-LET menyediakan fasilitas agregasi dompet digital personal untuk memantau likuiditas dan mempermudah transaksi keuangan terpadu.</p>
-            </section>
-            <section className="space-y-1">
-              <strong className="text-xs text-[#022f3a]">2. Keamanan Akun &amp; Kredensial</strong>
-              <p>Pengguna bertanggung jawab penuh atas kerahasiaan 6-digit PIN keamanan dan token otorisasi perangkat yang digunakan.</p>
-            </section>
-            <section className="space-y-1">
-              <strong className="text-xs text-[#022f3a]">3. Batasan Akun Personal (BR-01)</strong>
-              <p>Layanan ditujukan semata-mata untuk penggunaan pribadi dan non-komersial. Akun unverified tunduk pada batas maksimal saldo Rp2.000.000.</p>
-            </section>
+          <div className="p-5 overflow-y-auto">
+            <UletPolicyContent policyType="terms" />
           </div>
           <div className="p-4 border-t border-[#edf2ed] flex justify-end">
             <button type="button" onClick={onClose} className="px-5 py-2 rounded-xl bg-[#7ed957] text-[#022f3a] text-xs font-bold cursor-pointer">
@@ -71,25 +61,18 @@ export const ProfileModals: React.FC<ProfileModalsProps> = ({
 
       {/* 2. MODAL KEBIJAKAN PRIVASI */}
       {activeModal === "privacy" && (
-        <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#dce8de] overflow-hidden max-h-[85vh] flex flex-col animate-scaleUp">
+        <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-[#dce8de] overflow-hidden max-h-[88vh] flex flex-col animate-scaleUp">
           <div className="p-4 sm:p-5 border-b border-[#edf2ed] flex items-center justify-between bg-[#fbfdfa]">
             <div>
               <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase">PRIVASI &amp; PERLINDUNGAN DATA</span>
-              <h3 className="text-base font-extrabold font-['Raleway'] text-[#022f3a]">Kebijakan Privasi</h3>
+              <h3 className="text-base font-extrabold font-heading text-[#022f3a]">Kebijakan Privasi U-LET</h3>
             </div>
             <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg bg-[#f1f5ef] text-[#5e7779] flex items-center justify-center hover:bg-[#e4ede1] cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="p-5 overflow-y-auto space-y-4 text-xs text-[#526a6d] leading-relaxed">
-            <section className="space-y-1">
-              <strong className="text-xs text-[#022f3a]">Prinsip Perlindungan Data Pribadi</strong>
-              <p>U-LET memproses data pribadi (nama, nomor HP, email, foto KTP, dan biometrik wajah) semata-mata untuk pemenuhan verifikasi identitas e-KYC dan kepatuhan regulasi transaksi sistem pembayaran.</p>
-            </section>
-            <section className="space-y-1">
-              <strong className="text-xs text-[#022f3a]">Enkripsi &amp; Sensor Informasi (Masking)</strong>
-              <p>Seluruh kredensial kata sandi dan PIN diamankan menggunakan enkripsi bcrypt. Tampilan nomor HP dan email pada layar utama disensor secara otomatis demi privasi pengguna.</p>
-            </section>
+          <div className="p-5 overflow-y-auto">
+            <UletPolicyContent policyType="privacy" />
           </div>
           <div className="p-4 border-t border-[#edf2ed] flex justify-end">
             <button type="button" onClick={onClose} className="px-5 py-2 rounded-xl bg-[#7ed957] text-[#022f3a] text-xs font-bold cursor-pointer">
@@ -105,7 +88,7 @@ export const ProfileModals: React.FC<ProfileModalsProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-[#edf2ed]">
             <div>
               <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase">PREFERENSI</span>
-              <h3 className="text-base font-extrabold font-['Raleway'] text-[#022f3a]">Pengaturan Notifikasi</h3>
+              <h3 className="text-base font-extrabold font-heading text-[#022f3a]">Pengaturan Notifikasi</h3>
             </div>
             <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg bg-[#f1f5ef] text-[#5e7779] flex items-center justify-center hover:bg-[#e4ede1] cursor-pointer">
               <X className="w-4 h-4" />
@@ -152,7 +135,7 @@ export const ProfileModals: React.FC<ProfileModalsProps> = ({
           <div className="p-4 sm:p-5 border-b border-[#edf2ed] flex items-center justify-between bg-[#fbfdfa]">
             <div>
               <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase">SUPPORT CENTER</span>
-              <h3 className="text-base font-extrabold font-['Raleway'] text-[#022f3a]">Pusat Bantuan &amp; FAQ</h3>
+              <h3 className="text-base font-extrabold font-heading text-[#022f3a]">Pusat Bantuan &amp; FAQ</h3>
             </div>
             <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg bg-[#f1f5ef] text-[#5e7779] flex items-center justify-center hover:bg-[#e4ede1] cursor-pointer">
               <X className="w-4 h-4" />
@@ -192,7 +175,7 @@ export const ProfileModals: React.FC<ProfileModalsProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-[#edf2ed]">
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-[#009339]" />
-              <h3 className="text-base font-extrabold font-['Raleway'] text-[#022f3a]">Pilih Bahasa</h3>
+              <h3 className="text-base font-extrabold font-heading text-[#022f3a]">Pilih Bahasa</h3>
             </div>
             <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg bg-[#f1f5ef] text-[#5e7779] flex items-center justify-center hover:bg-[#e4ede1] cursor-pointer">
               <X className="w-4 h-4" />
@@ -249,7 +232,7 @@ export const ProfileModals: React.FC<ProfileModalsProps> = ({
           <div className="flex items-center justify-between pb-2 border-b border-[#edf2ed]">
             <div>
               <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase">FEEDBACK &amp; KELUHAN</span>
-              <h3 className="text-base font-extrabold font-['Raleway'] text-[#022f3a]">Sampaikan Masukan Anda</h3>
+              <h3 className="text-base font-extrabold font-heading text-[#022f3a]">Sampaikan Masukan Anda</h3>
             </div>
             <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg bg-[#f1f5ef] text-[#5e7779] flex items-center justify-center hover:bg-[#e4ede1] cursor-pointer">
               <X className="w-4 h-4" />
@@ -326,7 +309,7 @@ export const ProfileModals: React.FC<ProfileModalsProps> = ({
           </div>
 
           <div>
-            <h3 className="text-lg font-black font-['Raleway'] text-[#022f3a]">
+            <h3 className="text-lg font-black font-heading text-[#022f3a]">
               Keluar dari Akun?
             </h3>
             <p className="text-xs text-[#71858a] mt-1 leading-relaxed">

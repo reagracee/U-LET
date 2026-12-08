@@ -7,7 +7,7 @@ const WITHDRAW_METHODS_SEED = [
     jenis_layanan: "Barcode + Kode",
     kode_awalan: "WD",
     mendukung_barcode: true,
-    batas_minimum: 1,
+    batas_minimum: 20000,
     batas_maksimum: 10000000,
     biaya_admin: 0,
     urutan_tampil: 1,
@@ -18,7 +18,7 @@ const WITHDRAW_METHODS_SEED = [
     jenis_layanan: "Barcode + Kode",
     kode_awalan: "WD",
     mendukung_barcode: true,
-    batas_minimum: 1,
+    batas_minimum: 20000,
     batas_maksimum: 10000000,
     biaya_admin: 0,
     urutan_tampil: 2,
@@ -29,7 +29,7 @@ const WITHDRAW_METHODS_SEED = [
     jenis_layanan: "Kode Transaksi",
     kode_awalan: "ATM",
     mendukung_barcode: false,
-    batas_minimum: 1,
+    batas_minimum: 50000,
     batas_maksimum: 10000000,
     biaya_admin: 0,
     urutan_tampil: 3,
@@ -64,10 +64,15 @@ export async function seedWithdrawData() {
 }
 
 export async function ensureWithdrawCatalogSeeded() {
-  const existing = await prisma.withdrawMethod.count({
+  const rows = await prisma.withdrawMethod.findMany({
     where: { status_aktif: true },
+    select: { kode_metode: true, batas_minimum: true },
   });
-  if (existing >= WITHDRAW_METHODS_SEED.length) {
+  const byCode = new Map(rows.map((r) => [r.kode_metode, r.batas_minimum]));
+  const needsUpdate = WITHDRAW_METHODS_SEED.some(
+    (m) => byCode.get(m.kode_metode) !== m.batas_minimum
+  );
+  if (rows.length >= WITHDRAW_METHODS_SEED.length && !needsUpdate) {
     return;
   }
   await seedWithdrawData();

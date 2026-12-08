@@ -188,7 +188,11 @@ export class WithdrawService {
     // Otomatis refund kode PENDING yang sudah melewati masa berlaku 1 jam (BR-06)
     await settleExpiredTransactionsForUser(user.id);
 
-    const [unified, methods, recentTransactions] = await Promise.all([
+    const [userProfile, unified, methods, recentTransactions] = await Promise.all([
+      prisma.userProfile.findUnique({
+        where: { userId: user.id },
+        select: { nama_lengkap: true },
+      }),
       getUnifiedFundingSources(user.id),
       prisma.withdrawMethod.findMany({
         where: { status_aktif: true },
@@ -200,7 +204,7 @@ export class WithdrawService {
     return {
       user: {
         id: unified.user.id,
-        fullName: unified.user.nama || "Pengguna U-LET",
+        fullName: userProfile?.nama_lengkap || unified.user.nama || "Pengguna U-LET",
         isDemo: unified.isDemo,
       },
       mainBalance: Math.round(unified.internalWallet.saldo_aktif),
@@ -237,12 +241,17 @@ export class WithdrawService {
       throw new Error("Metode penarikan tidak ditemukan atau sedang nonaktif.");
     }
 
+    const minRequired = Math.max(
+      method.batas_minimum,
+      method.kode_metode === "ATM_BANK" ? 50000 : 20000
+    );
+
     if (
-      validated.amount < method.batas_minimum ||
+      validated.amount < minRequired ||
       validated.amount > method.batas_maksimum
     ) {
       throw new Error(
-        `Nominal penarikan harus di antara Rp${method.batas_minimum.toLocaleString("id-ID")} dan Rp${method.batas_maksimum.toLocaleString("id-ID")}.`
+        `Nominal penarikan untuk ${method.nama_metode} harus di antara Rp${minRequired.toLocaleString("id-ID")} dan Rp${method.batas_maksimum.toLocaleString("id-ID")}.`
       );
     }
 

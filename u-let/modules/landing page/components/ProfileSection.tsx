@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { Wallet, ArrowLeftRight, Layers, Bell } from "lucide-react";
@@ -49,7 +49,7 @@ export default function ProfileSection() {
     <section id="profil" className="py-20 sm:py-24 bg-gradient-to-b from-white to-[#f7fbf5]">
       <div className="max-w-[1160px] mx-auto px-4 sm:px-8">
         {/* Section Title */}
-        <h2 className="font-['Raleway'] font-extrabold text-3xl sm:text-4xl text-center text-[#022f3a] tracking-tight mb-7">
+        <h2 className="font-heading font-extrabold text-3xl sm:text-4xl text-center text-[#022f3a] tracking-tight mb-7">
           Profil U-LET
         </h2>
 
@@ -95,7 +95,7 @@ export default function ProfileSection() {
           {/* Panel 0: Tentang U-LET */}
           {activeTab === 0 && (
             <div className="bg-white/95 border border-[#e1ebe1] rounded-2xl p-6 sm:p-10 text-center shadow-sm animate-in fade-in duration-300">
-              <h3 className="font-['Raleway'] font-extrabold text-2xl text-[#022f3a] mb-5">
+              <h3 className="font-heading font-extrabold text-2xl text-[#022f3a] mb-5">
                 Tentang U-LET
               </h3>
               <p className="text-sm sm:text-base text-[#526d70] leading-relaxed max-w-[850px] mx-auto mb-4">
@@ -122,7 +122,7 @@ export default function ProfileSection() {
           {/* Panel 1: Kenapa U-LET */}
           {activeTab === 1 && (
             <div className="bg-white/95 border border-[#e1ebe1] rounded-2xl p-6 sm:p-10 shadow-sm animate-in fade-in duration-300">
-              <h3 className="font-['Raleway'] font-extrabold text-2xl text-[#022f3a] text-center mb-6">
+              <h3 className="font-heading font-extrabold text-2xl text-[#022f3a] text-center mb-6">
                 Kenapa U-LET?
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 max-w-[860px] mx-auto">
@@ -192,7 +192,7 @@ export default function ProfileSection() {
           {/* Panel 2: Creator U-LET */}
           {activeTab === 2 && (
             <div className="bg-white/95 border border-[#e1ebe1] rounded-2xl p-6 sm:p-10 shadow-sm animate-in fade-in duration-300">
-              <h3 className="font-['Raleway'] font-extrabold text-2xl text-[#022f3a] text-center mb-6">
+              <h3 className="font-heading font-extrabold text-2xl text-[#022f3a] text-center mb-6">
                 Creator U-LET
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4 max-w-[960px] mx-auto">
@@ -209,7 +209,7 @@ export default function ProfileSection() {
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <h4 className="font-['Raleway'] font-extrabold text-xs sm:text-sm text-[#022f3a] min-h-[32px] flex items-center justify-center">
+                    <h4 className="font-heading font-extrabold text-xs sm:text-sm text-[#022f3a] min-h-[32px] flex items-center justify-center">
                       {c.name}
                     </h4>
                     <p className="text-[11px] text-[#708689] font-medium mt-1">{c.role}</p>

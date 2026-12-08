@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Check, Wallet, Bell, TrendingUp } from "lucide-react";
@@ -97,7 +97,7 @@ export default function ServicesSection({
           <span className="text-xs font-black tracking-widest text-[#009339] uppercase">
             FITUR UNGGULAN
           </span>
-          <h2 className="font-['Raleway'] font-extrabold text-3xl sm:text-4xl text-[#022f3a] tracking-tight mt-2.5">
+          <h2 className="font-heading font-extrabold text-3xl sm:text-4xl text-[#022f3a] tracking-tight mt-2.5">
             Solusi untuk Masalah Nyata Pengguna
           </h2>
         </div>
@@ -125,7 +125,7 @@ export default function ServicesSection({
               <span className="text-[10px] font-black tracking-wider text-[#009339] uppercase block mb-1">
                 {s.tag}
               </span>
-              <h3 className="font-['Raleway'] font-extrabold text-xl sm:text-2xl text-[#022f3a] tracking-tight mb-3">
+              <h3 className="font-heading font-extrabold text-xl sm:text-2xl text-[#022f3a] tracking-tight mb-3">
                 {s.title}
               </h3>
 

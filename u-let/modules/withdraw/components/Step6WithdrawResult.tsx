@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Check, X } from "lucide-react";
@@ -99,7 +99,7 @@ export const Step6WithdrawResult: React.FC<Step6WithdrawResultProps> = ({
             )}
           </div>
 
-          <h2 className="font-raleway text-[20px] font-extrabold text-[#022f3a] mb-1.5">
+          <h2 className="font-heading text-[20px] font-extrabold text-[#022f3a] mb-1.5">
             {isSuccess ? "Penarikan Berhasil" : "Withdraw Belum Berhasil"}
           </h2>
 
@@ -109,7 +109,7 @@ export const Step6WithdrawResult: React.FC<Step6WithdrawResultProps> = ({
               : "Transaksi Withdraw tidak berhasil diproses. Saldo Utama tidak terpotong."}
           </p>
 
-          <div className="font-raleway text-[28px] font-extrabold text-[#022f3a]">
+          <div className="font-heading text-[28px] font-extrabold text-[#022f3a]">
             {formatWithdrawRupiah(transaction.totalHeld)}
           </div>
           <div className="text-[12px] text-[#607b7e] mt-1">

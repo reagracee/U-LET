@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Delete, Lock } from "lucide-react";
 import { formatPdamRupiah } from "../utils/pdam-helpers";
 
@@ -15,6 +15,7 @@ interface Step6PdamPinProps {
   onChangePin: (next: string) => void;
   onTogglePending: (val: boolean) => void;
   onToggleFailed: (val: boolean) => void;
+  onSubmitPin?: () => void;
 }
 
 export const Step6PdamPin: React.FC<Step6PdamPinProps> = ({
@@ -28,7 +29,26 @@ export const Step6PdamPin: React.FC<Step6PdamPinProps> = ({
   onChangePin,
   onTogglePending,
   onToggleFailed,
+  onSubmitPin,
 }) => {
+  const pinRef = useRef(pin);
+  const submittingRef = useRef(isSubmitting);
+  const onChangePinRef = useRef(onChangePin);
+  const onSubmitPinRef = useRef(onSubmitPin);
+
+  useEffect(() => {
+    pinRef.current = pin;
+  }, [pin]);
+  useEffect(() => {
+    submittingRef.current = isSubmitting;
+  }, [isSubmitting]);
+  useEffect(() => {
+    onChangePinRef.current = onChangePin;
+  }, [onChangePin]);
+  useEffect(() => {
+    onSubmitPinRef.current = onSubmitPin;
+  }, [onSubmitPin]);
+
   const handleKeyPress = (val: string) => {
     if (isSubmitting) return;
     if (val === "clear") {
@@ -43,6 +63,45 @@ export const Step6PdamPin: React.FC<Step6PdamPinProps> = ({
       onChangePin(pin + val);
     }
   };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (submittingRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
+        target.getAttribute("type") !== "checkbox"
+      ) {
+        return;
+      }
+
+      const current = pinRef.current;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        if (current.length < 6) {
+          const next = current + e.key;
+          pinRef.current = next;
+          onChangePinRef.current(next);
+        }
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        const next = current.slice(0, -1);
+        pinRef.current = next;
+        onChangePinRef.current(next);
+      } else if (e.key === "Delete" || e.key === "Escape") {
+        e.preventDefault();
+        pinRef.current = "";
+        onChangePinRef.current("");
+      } else if (e.key === "Enter" && current.length === 6) {
+        e.preventDefault();
+        onSubmitPinRef.current?.();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "del"];
 

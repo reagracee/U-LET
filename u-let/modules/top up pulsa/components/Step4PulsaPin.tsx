@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Lock } from "lucide-react";
 import { formatRupiah } from "../utils/phone";
 
@@ -35,6 +35,24 @@ export const Step4PulsaPin: React.FC<Step4PulsaPinProps> = ({
   onToggleDebitedFailure,
   onSubmitPin,
 }) => {
+  const pinRef = useRef(pin);
+  const submittingRef = useRef(isSubmitting);
+  const onChangePinRef = useRef(onChangePin);
+  const onSubmitPinRef = useRef(onSubmitPin);
+
+  useEffect(() => {
+    pinRef.current = pin;
+  }, [pin]);
+  useEffect(() => {
+    submittingRef.current = isSubmitting;
+  }, [isSubmitting]);
+  useEffect(() => {
+    onChangePinRef.current = onChangePin;
+  }, [onChangePin]);
+  useEffect(() => {
+    onSubmitPinRef.current = onSubmitPin;
+  }, [onSubmitPin]);
+
   const handleKeyPress = (k: string) => {
     if (isSubmitting) return;
     if (k === "clear") {
@@ -48,7 +66,8 @@ export const Step4PulsaPin: React.FC<Step4PulsaPinProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isSubmitting) return;
+      if (submittingRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -58,24 +77,32 @@ export const Step4PulsaPin: React.FC<Step4PulsaPinProps> = ({
         return;
       }
 
+      const current = pinRef.current;
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
-        if (pin.length < 6) onChangePin(pin + e.key);
+        if (current.length < 6) {
+          const next = current + e.key;
+          pinRef.current = next;
+          onChangePinRef.current(next);
+        }
       } else if (e.key === "Backspace") {
         e.preventDefault();
-        onChangePin(pin.slice(0, -1));
+        const next = current.slice(0, -1);
+        pinRef.current = next;
+        onChangePinRef.current(next);
       } else if (e.key === "Delete" || e.key === "Escape") {
         e.preventDefault();
-        onChangePin("");
-      } else if (e.key === "Enter" && pin.length === 6) {
+        pinRef.current = "";
+        onChangePinRef.current("");
+      } else if (e.key === "Enter" && current.length === 6) {
         e.preventDefault();
-        onSubmitPin();
+        onSubmitPinRef.current();
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pin, isSubmitting, onChangePin, onSubmitPin]);
+  }, []);
 
   return (
     <div className="max-w-sm mx-auto text-center space-y-4 py-2 animate-fadeIn">

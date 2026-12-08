@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Filter, X } from "lucide-react";
@@ -171,7 +171,7 @@ export const RiwayatToolbarPopover: React.FC<RiwayatToolbarPopoverProps> = ({
                   <span className="block text-[10px] font-extrabold tracking-[0.09em] uppercase text-[#009339]">
                     PENYARINGAN DATA
                   </span>
-                  <h3 className="font-raleway text-[16px] font-bold text-[#022f3a]">
+                  <h3 className="font-heading text-[16px] font-bold text-[#022f3a]">
                     Filter transaksi
                   </h3>
                 </div>

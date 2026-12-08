@@ -27,14 +27,20 @@ export const Step2WithdrawAmount: React.FC<Step2WithdrawAmountProps> = ({
 }) => {
   const numericAmount = Number(amountStr || 0);
   const totalNeeded = numericAmount + method.adminFee;
+  const minAmount = Math.max(
+    method.minAmount || 0,
+    method.code === "ATM_BANK" ? 50000 : 20000
+  );
   const shortcuts = WITHDRAW_QUICK_AMOUNTS.filter(
-    (val) => val + method.adminFee <= mainBalance
+    (val) => val >= minAmount && val + method.adminFee <= mainBalance
   );
 
   let errorMsg = "";
   if (amountStr !== "") {
     if (!Number.isSafeInteger(numericAmount) || numericAmount <= 0) {
       errorMsg = "Masukkan nominal penarikan yang valid.";
+    } else if (numericAmount < minAmount) {
+      errorMsg = `Minimal penarikan untuk ${method.name} adalah ${formatWithdrawRupiah(minAmount)}.`;
     } else if (totalNeeded > mainBalance) {
       errorMsg = "Saldo Utama tidak mencukupi.";
     } else if (numericAmount > method.maxAmount) {
@@ -51,7 +57,7 @@ export const Step2WithdrawAmount: React.FC<Step2WithdrawAmountProps> = ({
 
   return (
     <div className="max-w-[640px] mx-auto space-y-4 animate-fadeIn">
-      <h2 className="font-raleway text-[21px] font-bold text-[#022f3a]">
+      <h2 className="font-heading text-[21px] font-bold text-[#022f3a]">
         Detail Penarikan
       </h2>
 
@@ -70,7 +76,7 @@ export const Step2WithdrawAmount: React.FC<Step2WithdrawAmountProps> = ({
           <small className="block text-[11px] font-semibold text-[#5a796b]">
             Metode Penarikan
           </small>
-          <strong className="block font-raleway text-[15px] font-bold text-[#022f3a] truncate">
+          <strong className="block font-heading text-[15px] font-bold text-[#022f3a] truncate">
             {method.name}
           </strong>
           <em className="not-italic block text-[11.5px] text-[#647d81]">
@@ -123,7 +129,8 @@ export const Step2WithdrawAmount: React.FC<Step2WithdrawAmountProps> = ({
             errorMsg ? "text-[#dc2626]" : "text-[#678084]"
           }`}
         >
-          {errorMsg || "Masukkan nominal penarikan dalam Rupiah."}
+          {errorMsg ||
+            `Minimal penarikan ${method.name}: ${formatWithdrawRupiah(minAmount)}.`}
         </p>
 
         {/* Quick Amount Chips */}

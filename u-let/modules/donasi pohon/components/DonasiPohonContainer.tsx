@@ -353,7 +353,7 @@ export const DonasiPohonContainer: React.FC<DonasiPohonContainerProps> = ({
             )}
           </div>
 
-          <span className="font-raleway text-[16px] sm:text-[17px] font-extrabold text-[#022f3a] tracking-tight">
+          <span className="font-heading text-[16px] sm:text-[17px] font-extrabold text-[#022f3a] tracking-tight">
             Donasi Pohon
           </span>
 
@@ -455,6 +455,7 @@ export const DonasiPohonContainer: React.FC<DonasiPohonContainerProps> = ({
                     setSimulateFailed(checked);
                     if (checked) setSimulatePending(false);
                   }}
+                  onSubmitPin={() => void handleSubmitPin()}
                 />
               )}
 

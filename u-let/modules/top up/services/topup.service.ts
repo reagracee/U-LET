@@ -7,6 +7,7 @@ import {
   resolveActiveUser,
   syncUserAggregatedBalance,
 } from "@/lib/funding-sources.service";
+import { syncExpenseToActiveBudgetsInTx } from "@/lib/budget-sync.service";
 import { topupExecutionSchema, TopupExecutionInput } from "../schemas/topup.schema";
 import { TopupReceiptData, TopupSourceItem } from "../types";
 
@@ -233,6 +234,16 @@ export class TopupService {
             arah_arus_dana: "IN",
             waktu_transaksi: now,
           },
+        });
+
+        await syncExpenseToActiveBudgetsInTx(tx, {
+          userId: user.id,
+          transactionRef: uniqueTxCode,
+          title: `Top Up U-LET (${fundingBreakdown.map((f) => f.name).join(" + ")})`,
+          categoryName: "Lainnya",
+          amount: validated.amount,
+          occurredAt: now,
+          autoCategorized: true,
         });
 
         return { updatedWallet: wallet, successTx: txRecord };

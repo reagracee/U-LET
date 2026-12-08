@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { DonasiProgramItem } from "../types";
@@ -16,7 +16,7 @@ export const Step2ADonasiPrograms: React.FC<Step2ADonasiProgramsProps> = ({
   return (
     <div className="max-w-[920px] mx-auto animate-fadeIn">
       <div className="mb-5">
-        <h2 className="font-raleway text-[22px] font-bold text-[#022f3a]">
+        <h2 className="font-heading text-[22px] font-bold text-[#022f3a]">
           Pilih Tujuan Donasi
         </h2>
       </div>
@@ -40,7 +40,7 @@ export const Step2ADonasiPrograms: React.FC<Step2ADonasiProgramsProps> = ({
                 {program.tag}
               </span>
 
-              <h3 className="font-raleway text-[16px] font-bold text-[#022f3a] leading-snug mb-1.5">
+              <h3 className="font-heading text-[16px] font-bold text-[#022f3a] leading-snug mb-1.5">
                 {program.name}
               </h3>
 

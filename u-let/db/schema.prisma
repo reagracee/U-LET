@@ -68,6 +68,10 @@ model User {
   unifiedTransactions      UnifiedTransaction[]
   walletBreakdowns         TransactionWalletBreakdown[]
   mutationExportLogs       MutationExportLog[]
+  securityCredential       UserSecurityCredential?
+  pinChangeAuditLogs       PinChangeAuditLog[]
+  settingsNavigationHub    UserSettingsNavigationHub?
+  supportTickets           SupportTicket[]
   articleReadLogs          UserArticleReadLog[]
 
   @@map("users")
@@ -1673,4 +1677,123 @@ model MutationExportLog {
 
   @@index([userId, waktu_unduh])
   @@map("mutation_export_logs")
+}
+
+// ==========================================
+// US-25: PENGATURAN (SETTINGS & SECURITY)
+// ==========================================
+
+// Tabel user_security_credentials (US-25 — Kredensial PIN Keamanan & Proteksi Ubah PIN)
+model UserSecurityCredential {
+  id                      String   @id @default(uuid())
+  userId                  String   @unique @map("user_id")
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pin_hash_aktif          String   @map("pin_hash_aktif")
+  pin_hash_sebelumnya     String?  @map("pin_hash_sebelumnya")
+  jumlah_gagal_verifikasi Int      @default(0) @map("jumlah_gagal_verifikasi")
+  status_kunci_pin        Boolean  @default(false) @map("status_kunci_pin")
+  waktu_pin_diperbarui    DateTime @default(now()) @map("waktu_pin_diperbarui")
+
+  @@map("user_security_credentials")
+}
+
+// Tabel pin_change_audit_logs (US-25 — Audit Trail Percobaan Pengubahan PIN 6-Digit)
+model PinChangeAuditLog {
+  id                         String   @id @default(uuid())
+  userId                     String   @map("user_id")
+  user                       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status_verifikasi_pin_lama Boolean  @map("status_verifikasi_pin_lama")
+  status_perubahan           String   @map("status_perubahan") // SUCCESS | FAILED_WRONG_OLD_PIN | FAILED_SAME_AS_OLD | FAILED_MISMATCH_CONFIRM
+  keterangan_validasi        String   @map("keterangan_validasi")
+  waktu_percobaan            DateTime @default(now()) @map("waktu_percobaan")
+
+  @@index([userId, waktu_percobaan])
+  @@map("pin_change_audit_logs")
+}
+
+// Tabel user_settings_navigation_hub (US-25 — Pusat Navigasi, Privasi, & Preferensi Notifikasi)
+model UserSettingsNavigationHub {
+  id                            String                      @id @default(uuid())
+  userId                        String                      @unique @map("user_id")
+  user                          User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId                     String?                     @map("profile_id")
+  jumlah_ewallet_tertaut        Int                         @default(0) @map("jumlah_ewallet_tertaut")
+  privasi_foto_profil           Boolean                     @default(false) @map("privasi_foto_profil")
+  izin_split_bill               Boolean                     @default(false) @map("izin_split_bill")
+  notif_subscription_reminder   Boolean                     @default(true) @map("notif_subscription_reminder")
+  notif_smart_budgeting         Boolean                     @default(true) @map("notif_smart_budgeting")
+  notif_aktivitas_transaksi     Boolean                     @default(true) @map("notif_aktivitas_transaksi")
+  notif_update_edukasi          Boolean                     @default(false) @map("notif_update_edukasi")
+  notif_marketing               Boolean                     @default(false) @map("notif_marketing")
+  waktu_akses_settings_terakhir DateTime                    @default(now()) @map("waktu_akses_settings_terakhir")
+  priorities                    FundingSourcePriorityItem[]
+
+  @@map("user_settings_navigation_hub")
+}
+
+// Normalisasi 1NF urutan prioritas sumber dana (WF 25 TOP 5 Prioritas Sumber Dana)
+model FundingSourcePriorityItem {
+  id               String                    @id @default(uuid())
+  settingsHubId    String                    @map("settings_hub_id")
+  settingsHub      UserSettingsNavigationHub @relation(fields: [settingsHubId], references: [id], onDelete: Cascade)
+  urutan_prioritas Int                       @map("urutan_prioritas")
+  source_id        String                    @map("source_id")
+  nama_sumber      String                    @map("nama_sumber")
+  detail_akun      String                    @map("detail_akun")
+
+  @@unique([settingsHubId, urutan_prioritas])
+  @@unique([settingsHubId, source_id])
+  @@map("funding_source_priority_items")
+}
+
+// ==========================================
+// US-26: PUSAT BANTUAN (HELP CENTER)
+// ==========================================
+
+// Tabel support_ticket_categories (US-26 — Kategori Kendala Pelaporan Pusat Bantuan)
+model SupportTicketCategory {
+  id                String          @id @default(uuid())
+  kode_kategori     String          @unique @map("kode_kategori") // USER_ACCOUNT | LINKED_ACCOUNTS | BALANCE_TRANSACTION | FEATURES_SERVICES | IDENTITY_VERIFICATION | SECURITY_PRIVACY | OTHERS
+  nama_kategori     String          @map("nama_kategori")
+  deskripsi_singkat String          @map("deskripsi_singkat")
+  urutan_tampil     Int             @default(0) @map("urutan_tampil")
+  status_aktif      Boolean         @default(true) @map("status_aktif")
+  tickets           SupportTicket[]
+
+  @@map("support_ticket_categories")
+}
+
+// Tabel support_tickets (US-26 — Tiket Laporan Kendala Pengguna)
+model SupportTicket {
+  id                        String                @id @default(uuid())
+  userId                    String                @map("user_id")
+  user                      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId                String                @map("category_id")
+  category                  SupportTicketCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  nomor_tiket               String                @unique @map("nomor_tiket")
+  reference_id_transaksi    String?               @map("reference_id_transaksi")
+  deskripsi_kendala         String                @map("deskripsi_kendala")
+  status_tiket              String                @default("RECEIVED") @map("status_tiket") // RECEIVED | IN_REVIEW | RESOLVED | CLOSED
+  estimasi_selesai_maksimal DateTime              @map("estimasi_selesai_maksimal")
+  catatan_tindak_lanjut     String?               @map("catatan_tindak_lanjut")
+  waktu_dikirim             DateTime              @default(now()) @map("waktu_dikirim")
+  waktu_diperbarui          DateTime              @default(now()) @updatedAt @map("waktu_diperbarui")
+
+  @@index([userId, waktu_dikirim])
+  @@map("support_tickets")
+}
+
+// Tabel help_center_guides (US-26 — Panduan Singkat, Cara Kerja U-LET, & Call Center)
+model HelpCenterGuide {
+  id               String   @id @default(uuid())
+  kode_panduan     String   @unique @map("kode_panduan")
+  jenis_informasi  String   @map("jenis_informasi") // HOW_ULET_WORKS | FAQ_ITEM | CALL_CENTER_INFO
+  kicker           String?  @map("kicker")
+  judul_panduan    String   @map("judul_panduan")
+  isi_panduan      String   @map("isi_panduan")
+  urutan_tampil    Int      @default(0) @map("urutan_tampil")
+  status_aktif     Boolean  @default(true) @map("status_aktif")
+  waktu_diperbarui DateTime @default(now()) @updatedAt @map("waktu_diperbarui")
+
+  @@map("help_center_guides")
 }

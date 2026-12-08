@@ -13,6 +13,8 @@ import { seedPdamData } from "./seed-pdam";
 import { seedDonasiPohonData } from "./seed-donasi-pohon";
 import { seedWithdrawData } from "./seed-withdraw";
 import { seedRiwayatTransaksiData } from "./seed-riwayat-transaksi";
+import { seedPengaturanData } from "./seed-pengaturan";
+import { seedPusatBantuanData } from "./seed-pusat-bantuan";
 import { seedNewsData } from "./seed-news";
 import bcrypt from "bcryptjs";
 
@@ -96,6 +98,8 @@ async function main() {
   await seedDonasiPohonData();
   await seedWithdrawData();
   await seedRiwayatTransaksiData();
+  await seedPengaturanData();
+  await seedPusatBantuanData();
   await seedNewsData();
 
   console.log("\n=== SEEDING SELESAI ===");

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { DonasiProgramItem } from "../types";
@@ -31,7 +31,7 @@ export const Step3DonasiAmount: React.FC<Step3DonasiAmountProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start">
         {/* Panel Kiri: Preset + Custom Input */}
         <section className="rounded-[20px] border border-[#dce8de] bg-white p-5 sm:p-6 shadow-[0_6px_20px_rgba(2,47,58,0.03)]">
-          <h2 className="font-raleway text-[20px] font-bold text-[#022f3a] mb-4">
+          <h2 className="font-heading text-[20px] font-bold text-[#022f3a] mb-4">
             Isi Nominal Donasi
           </h2>
 
@@ -109,7 +109,7 @@ export const Step3DonasiAmount: React.FC<Step3DonasiAmountProps> = ({
             <div className="text-[11px] font-extrabold tracking-[0.08em] text-[#009339] uppercase mb-1">
               Tujuan donasi terpilih
             </div>
-            <h3 className="font-raleway text-[18px] font-bold text-[#022f3a] mb-2">
+            <h3 className="font-heading text-[18px] font-bold text-[#022f3a] mb-2">
               {program.name}
             </h3>
             <p className="text-[13px] leading-relaxed text-[#5c7579] mb-4">

@@ -188,8 +188,6 @@ export const NewsInsightContainer: React.FC = () => {
               aria-label="Breadcrumb"
               className="flex items-center gap-1.5 text-xs truncate"
             >
-              <span className="text-[#7e9195] font-medium">Workspace</span>
-              <span className="text-[#9cb0b2]">/</span>
               <b className="text-[#022f3a] font-bold truncate">
                 News &amp; Insight
               </b>

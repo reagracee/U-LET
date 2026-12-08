@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -307,7 +307,7 @@ export const Step2ScanKtp: React.FC<Step2ScanKtpProps> = ({ onNext, onBack }) =>
           <p className="text-[11px] font-black tracking-widest text-[#009339] uppercase">
             LANGKAH 01 DARI 02
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black font-['Raleway'] text-[#022f3a] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black font-heading text-[#022f3a] tracking-tight">
             Verifikasi KTP
           </h1>
           <p className="text-xs sm:text-sm text-[#647b80] max-w-lg mx-auto leading-relaxed">
@@ -516,7 +516,7 @@ export const Step2ScanKtp: React.FC<Step2ScanKtpProps> = ({ onNext, onBack }) =>
                 <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase">
                   HASIL PEMBACAAN TESSERACT OCR
                 </span>
-                <h3 className="text-base sm:text-lg font-black font-['Raleway'] text-[#022f3a]">
+                <h3 className="text-base sm:text-lg font-black font-heading text-[#022f3a]">
                   Pratinjau &amp; Konfirmasi Data KTP
                 </h3>
               </div>

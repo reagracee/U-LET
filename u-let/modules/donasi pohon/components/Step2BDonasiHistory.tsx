@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo, useState } from "react";
 import { Search, Sprout } from "lucide-react";
@@ -47,7 +47,7 @@ export const Step2BDonasiHistory: React.FC<Step2BDonasiHistoryProps> = ({
 
   return (
     <div className="max-w-[820px] mx-auto pb-20 animate-fadeIn">
-      <h2 className="font-raleway text-[22px] font-bold text-[#022f3a] mb-4">
+      <h2 className="font-heading text-[22px] font-bold text-[#022f3a] mb-4">
         Riwayat Donasi
       </h2>
 
@@ -59,7 +59,7 @@ export const Step2BDonasiHistory: React.FC<Step2BDonasiHistoryProps> = ({
               <div className="text-[11px] font-extrabold tracking-[0.09em] text-[#456d5c] uppercase mb-1">
                 TOTAL AKUMULASI DONASI
               </div>
-              <div className="font-raleway text-[28px] sm:text-[32px] font-extrabold text-[#022f3a] leading-tight">
+              <div className="font-heading text-[28px] sm:text-[32px] font-extrabold text-[#022f3a] leading-tight">
                 {formatDonasiMoney(summary.totalAccumulated)}
               </div>
             </div>
@@ -146,7 +146,7 @@ export const Step2BDonasiHistory: React.FC<Step2BDonasiHistoryProps> = ({
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <b className="block font-raleway text-[14.5px] sm:text-[15.5px] font-bold text-[#022f3a] truncate">
+                  <b className="block font-heading text-[14.5px] sm:text-[15.5px] font-bold text-[#022f3a] truncate">
                     {record.programName}
                   </b>
                   <small className="block text-[12px] text-[#698084] mt-0.5 truncate">
@@ -168,7 +168,7 @@ export const Step2BDonasiHistory: React.FC<Step2BDonasiHistoryProps> = ({
                 </div>
 
                 <div className="text-right shrink-0 pl-2">
-                  <span className="font-raleway text-[15px] sm:text-[16px] font-extrabold text-[#022f3a]">
+                  <span className="font-heading text-[15px] sm:text-[16px] font-extrabold text-[#022f3a]">
                     {formatDonasiMoney(record.amount)}
                   </span>
                 </div>

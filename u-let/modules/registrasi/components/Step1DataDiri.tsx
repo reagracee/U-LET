@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { UletPolicyModal } from "@/components/legal/UletPolicyModal";
 import { Step1DataDiriSchema } from "../schemas/registrasi.schema";
 import { RegistrationFormData } from "../types";
 
@@ -24,6 +25,7 @@ export default function Step1DataDiri({
 }: Step1DataDiriProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +63,7 @@ export default function Step1DataDiri({
         <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase block mb-1">
           LANGKAH 01 · DATA DIRI
         </span>
-        <h1 className="font-['Raleway'] font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
+        <h1 className="font-heading font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
           Buat akun U-LET
         </h1>
         <p className="text-xs sm:text-sm text-[#7c9091] leading-relaxed">
@@ -260,8 +262,30 @@ export default function Step1DataDiri({
           />
           <span>
             Saya menyetujui{" "}
-            <strong className="text-[#022f3a] underline underline-offset-2">Syarat &amp; Ketentuan</strong> dan{" "}
-            <strong className="text-[#022f3a] underline underline-offset-2">Kebijakan Privasi</strong> U-LET.
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setPolicyModal("terms");
+              }}
+              className="font-bold text-[#022f3a] hover:text-[#009339] underline underline-offset-2 cursor-pointer"
+            >
+              Syarat &amp; Ketentuan
+            </button>{" "}
+            dan{" "}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setPolicyModal("privacy");
+              }}
+              className="font-bold text-[#022f3a] hover:text-[#009339] underline underline-offset-2 cursor-pointer"
+            >
+              Kebijakan Privasi
+            </button>{" "}
+            U-LET.
           </span>
         </label>
         {fieldErrors.persetujuan && (
@@ -301,6 +325,12 @@ export default function Step1DataDiri({
           Masuk
         </button>
       </div>
+
+      <UletPolicyModal
+        policyType={policyModal}
+        onClose={() => setPolicyModal(null)}
+        actionLabel="Saya Mengerti"
+      />
     </form>
   );
 }

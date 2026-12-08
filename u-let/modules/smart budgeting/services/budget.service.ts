@@ -209,6 +209,7 @@ export class BudgetService {
       pdamTxs,
       treeDonations,
       withdrawTxs,
+      topupTxs,
       splitBillPayments,
     ] = await Promise.all([
       prisma.budgetExpenseRecord.findMany({
@@ -333,6 +334,18 @@ export class BudgetService {
           total_saldo_ditahan: true,
         },
       }),
+      prisma.topupTransaction.findMany({
+        where: {
+          userId,
+          status_transaksi: "SUCCESS",
+          waktu_dibayar: { gte: startRange, lte: endRange },
+        },
+        select: {
+          id: true,
+          kode_transaksi_unik: true,
+          total_pembayaran: true,
+        },
+      }),
       prisma.splitBillPayment.findMany({
         where: {
           payerUserId: userId,
@@ -400,6 +413,12 @@ export class BudgetService {
       addExpense("Lainnya", wd.total_saldo_ditahan, [
         wd.kode_referensi,
         wd.id,
+      ]);
+    }
+    for (const topup of topupTxs) {
+      addExpense("Lainnya", topup.total_pembayaran, [
+        topup.kode_transaksi_unik,
+        topup.id,
       ]);
     }
     for (const s of splitBillPayments) {

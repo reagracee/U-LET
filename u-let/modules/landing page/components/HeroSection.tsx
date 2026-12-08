@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { ArrowRight, Check, Calendar, Wallet } from "lucide-react";
@@ -37,12 +37,12 @@ export default function HeroSection({
 
             {/* Headline */}
             {isLoggedIn ? (
-              <h1 className="font-['Raleway'] font-black text-4xl sm:text-5xl lg:text-[54px] leading-[1.08] tracking-tight text-[#022f3a] mb-5">
+              <h1 className="font-heading font-black text-4xl sm:text-5xl lg:text-[54px] leading-[1.08] tracking-tight text-[#022f3a] mb-5">
                 Halo, {userName?.split(" ")[0] || "Pengguna"}! <br />
                 <span className="text-[#009339]">Dompetmu siap digunakan.</span>
               </h1>
             ) : (
-              <h1 className="font-['Raleway'] font-black text-4xl sm:text-5xl lg:text-[58px] leading-[1.08] tracking-tight text-[#022f3a] mb-5">
+              <h1 className="font-heading font-black text-4xl sm:text-5xl lg:text-[58px] leading-[1.08] tracking-tight text-[#022f3a] mb-5">
                 Semua saldomu, <br />
                 <span className="text-[#009339]">satu kendali.</span>
               </h1>
@@ -121,7 +121,7 @@ export default function HeroSection({
               <span className="text-[10px] font-bold text-[#829496] tracking-wider uppercase block">
                 YOUR MONEY, IN ONE VIEW
               </span>
-              <h3 className="font-['Raleway'] font-extrabold text-base sm:text-lg text-[#022f3a] my-2">
+              <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#022f3a] my-2">
                 Berbagai akun, satu tampilan
               </h3>
               <div className="flex gap-1.5 my-2.5">
@@ -139,7 +139,7 @@ export default function HeroSection({
                 </span>
               </div>
               <div className="text-[10px] text-[#829496] font-bold mt-2">TOTAL SALDO TERPANTAU</div>
-              <div className="font-['Raleway'] font-black text-2xl text-[#022f3a]">
+              <div className="font-heading font-black text-2xl text-[#022f3a]">
                 Rp 1.450.000
               </div>
               <small className="text-[10px] text-[#829294]">Ilustrasi tampilan agregasi</small>
@@ -153,7 +153,7 @@ export default function HeroSection({
                 </div>
                 <span>Tagihan dekat</span>
               </div>
-              <strong className="block font-['Raleway'] font-extrabold text-lg text-[#022f3a] mt-2">
+              <strong className="block font-heading font-extrabold text-lg text-[#022f3a] mt-2">
                 3 langganan
               </strong>
               <small className="text-[10px] text-[#839496]">Jangan sampai terlewat</small>
@@ -169,7 +169,7 @@ export default function HeroSection({
               <small className="text-[10px] font-extrabold text-[#b9d8cd] tracking-wider uppercase block">
                 POSISI DANA TERPADU
               </small>
-              <strong className="block font-['Raleway'] font-black text-2xl sm:text-3xl my-2">
+              <strong className="block font-heading font-black text-2xl sm:text-3xl my-2">
                 Rp 1.450.000
               </strong>
               <div className="h-2 rounded-full bg-white/20 overflow-hidden my-2">

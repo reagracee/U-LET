@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Banknote, Wallet } from "lucide-react";
@@ -21,7 +21,7 @@ export const WithdrawBalanceCard: React.FC<WithdrawBalanceCardProps> = ({
           <Wallet className="w-3.5 h-3.5 text-[#7ed957]" />
           <span>Saldo Utama U-LET</span>
         </span>
-        <strong className="block font-raleway text-[26px] sm:text-[30px] font-extrabold tracking-tight leading-tight">
+        <strong className="block font-heading text-[26px] sm:text-[30px] font-extrabold tracking-tight leading-tight">
           {formatWithdrawRupiah(balance)}
         </strong>
         <small className="block text-[11.5px] text-[#b4d3c8] mt-1">

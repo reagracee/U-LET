@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, AlertCircle, CheckCircle2, Check, RefreshCw } from "lucide-react";
@@ -215,7 +215,7 @@ export const Step3ScanWajah: React.FC<Step3ScanWajahProps> = ({
           <p className="text-[11px] font-black tracking-widest text-[#009339] uppercase">
             LANGKAH 02 DARI 02
           </p>
-          <h1 className="text-2xl sm:text-3xl font-black font-['Raleway'] text-[#022f3a] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black font-heading text-[#022f3a] tracking-tight">
             Verifikasi wajah
           </h1>
           <p className="text-xs sm:text-sm text-[#647b80] max-w-lg mx-auto leading-relaxed">

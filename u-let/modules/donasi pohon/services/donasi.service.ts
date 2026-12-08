@@ -152,7 +152,11 @@ export class DonasiService {
     await ensureDonasiCatalogSeeded();
     const { user, isDemo, sources } = await mapFundingSources(userId);
 
-    const [programs, history] = await Promise.all([
+    const [userProfile, programs, history] = await Promise.all([
+      prisma.userProfile.findUnique({
+        where: { userId: user.id },
+        select: { nama_lengkap: true },
+      }),
       prisma.treeDonationProgram.findMany({
         where: {
           status_aktif: true,
@@ -167,7 +171,7 @@ export class DonasiService {
     return {
       user: {
         id: user.id,
-        fullName: user.nama || "Pengguna U-LET",
+        fullName: userProfile?.nama_lengkap || user.nama || "Pengguna U-LET",
         isDemo,
       },
       programs: programs.map(serializeProgram),

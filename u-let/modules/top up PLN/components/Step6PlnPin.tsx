@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Delete, Lock } from "lucide-react";
 import { formatPlnMoney } from "../utils/pln-helpers";
 
@@ -35,6 +35,24 @@ export const Step6PlnPin: React.FC<Step6PlnPinProps> = ({
   onToggleDebitedFailure,
   onSubmitPin,
 }) => {
+  const pinRef = useRef(pin);
+  const submittingRef = useRef(isSubmitting);
+  const onChangePinRef = useRef(onChangePin);
+  const onSubmitPinRef = useRef(onSubmitPin);
+
+  useEffect(() => {
+    pinRef.current = pin;
+  }, [pin]);
+  useEffect(() => {
+    submittingRef.current = isSubmitting;
+  }, [isSubmitting]);
+  useEffect(() => {
+    onChangePinRef.current = onChangePin;
+  }, [onChangePin]);
+  useEffect(() => {
+    onSubmitPinRef.current = onSubmitPin;
+  }, [onSubmitPin]);
+
   const handleKeyPress = (k: string) => {
     if (isSubmitting) return;
     if (k === "clear") {
@@ -48,7 +66,8 @@ export const Step6PlnPin: React.FC<Step6PlnPinProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isSubmitting) return;
+      if (submittingRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -58,21 +77,32 @@ export const Step6PlnPin: React.FC<Step6PlnPinProps> = ({
         return;
       }
 
-      if (/^\d$/.test(e.key)) {
-        if (pin.length < 6) onChangePin(pin + e.key);
-      } else if (e.key === "Backspace") {
-        onChangePin(pin.slice(0, -1));
-      } else if (e.key === "Escape") {
-        onChangePin("");
-      } else if (e.key === "Enter" && pin.length === 6) {
+      const current = pinRef.current;
+      if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
-        onSubmitPin();
+        if (current.length < 6) {
+          const next = current + e.key;
+          pinRef.current = next;
+          onChangePinRef.current(next);
+        }
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        const next = current.slice(0, -1);
+        pinRef.current = next;
+        onChangePinRef.current(next);
+      } else if (e.key === "Delete" || e.key === "Escape") {
+        e.preventDefault();
+        pinRef.current = "";
+        onChangePinRef.current("");
+      } else if (e.key === "Enter" && current.length === 6) {
+        e.preventDefault();
+        onSubmitPinRef.current();
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pin, isSubmitting, onChangePin, onSubmitPin]);
+  }, []);
 
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "del"];
 

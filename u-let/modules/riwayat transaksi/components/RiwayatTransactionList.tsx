@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
@@ -77,7 +77,7 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
           <div className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#eef8e8] text-[#009339]">
             <Search className="w-5 h-5" />
           </div>
-          <strong className="block font-raleway text-[17px] font-bold text-[#022f3a] mb-1">
+          <strong className="block font-heading text-[17px] font-bold text-[#022f3a] mb-1">
             Tidak ada transaksi yang sesuai
           </strong>
           <span className="block text-[13.5px] text-[#647d81]">
@@ -121,7 +121,7 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
                 <div className="hidden md:grid grid-cols-[128px_minmax(0,1.55fr)_140px_145px_125px_125px] items-center">
                   {/* Kolom 1: Tanggal Transaksi (3 baris) */}
                   <div className="text-center pr-3 border-r border-[#eef3ee]">
-                    <span className="block font-raleway text-[21px] font-extrabold text-[#022f3a] leading-none mb-1">
+                    <span className="block font-heading text-[21px] font-extrabold text-[#022f3a] leading-none mb-1">
                       {dParts.day}
                     </span>
                     <span className="block text-[11px] font-semibold text-[#55716c] leading-tight">
@@ -134,7 +134,7 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
 
                   {/* Kolom 2: Judul Transaksi + Chips Wallet */}
                   <div className="pl-4 pr-2 min-w-0">
-                    <strong className="block font-raleway text-[14px] font-bold text-[#022f3a] leading-snug break-words">
+                    <strong className="block font-heading text-[14px] font-bold text-[#022f3a] leading-snug break-words">
                       {item.title}
                     </strong>
                     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
@@ -169,7 +169,7 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
                   {/* Kolom 5: Debit */}
                   <div className="pl-3 pr-2 text-center">
                     <span
-                      className={`font-raleway text-[13.5px] font-extrabold ${
+                      className={`font-heading text-[13.5px] font-extrabold ${
                         item.debit > 0 ? "text-[#b63c33]" : "text-[#9eb1b4]"
                       }`}
                     >
@@ -180,7 +180,7 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
                   {/* Kolom 6: Kredit */}
                   <div className="pl-2 text-center">
                     <span
-                      className={`font-raleway text-[13.5px] font-extrabold ${
+                      className={`font-heading text-[13.5px] font-extrabold ${
                         item.credit > 0 ? "text-[#009339]" : "text-[#9eb1b4]"
                       }`}
                     >
@@ -196,17 +196,17 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
                       <span className="block text-[11px] font-semibold text-[#6a8185] mb-0.5">
                         {dParts.day} {dParts.monthYear} · {dParts.time}
                       </span>
-                      <strong className="block font-raleway text-[14px] font-bold text-[#022f3a] break-words">
+                      <strong className="block font-heading text-[14px] font-bold text-[#022f3a] break-words">
                         {item.title}
                       </strong>
                     </div>
                     <div className="text-right shrink-0">
                       {isDebit ? (
-                        <span className="font-raleway text-[14px] font-extrabold text-[#b63c33]">
+                        <span className="font-heading text-[14px] font-extrabold text-[#b63c33]">
                           {formatMutationAmount(item.debit, "debit")}
                         </span>
                       ) : (
-                        <span className="font-raleway text-[14px] font-extrabold text-[#009339]">
+                        <span className="font-heading text-[14px] font-extrabold text-[#009339]">
                           {formatMutationAmount(item.credit, "credit")}
                         </span>
                       )}

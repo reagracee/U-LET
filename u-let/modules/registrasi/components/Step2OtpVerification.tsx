@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { ArrowRight, Loader2, RefreshCw, Edit3 } from "lucide-react";
@@ -65,7 +65,7 @@ export default function Step2OtpVerification({
         <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase block mb-1">
           LANGKAH 02 · VERIFIKASI OTP
         </span>
-        <h1 className="font-['Raleway'] font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
+        <h1 className="font-heading font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
           Masukkan kode OTP
         </h1>
         <p className="text-xs sm:text-sm text-[#7c9091] leading-relaxed">

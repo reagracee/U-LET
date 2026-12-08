@@ -183,13 +183,18 @@ export class AkunTertautService {
     // Pastikan total_saldo_agregasi di user_dashboard_settings selalu tersinkron
     await DashboardService.syncBalance(user.id);
 
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId: user.id },
+      select: { nama_lengkap: true, email: true, nomor_hp: true, status_kyc: true },
+    });
+
     return {
       user: {
         id: user.id,
-        nama: user.nama,
-        email: user.email,
-        nomorHp: user.nomor_hp,
-        statusKyc: user.status_kyc,
+        nama: userProfile?.nama_lengkap || user.nama,
+        email: userProfile?.email || user.email,
+        nomorHp: userProfile?.nomor_hp || user.nomor_hp,
+        statusKyc: Boolean(user.status_kyc || userProfile?.status_kyc === "VERIFIED"),
         limitTransaksi: user.limit_transaksi,
       },
       accounts,

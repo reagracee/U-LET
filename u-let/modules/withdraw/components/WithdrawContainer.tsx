@@ -47,9 +47,6 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
 
   const [mainBalance, setMainBalance] = useState<number>(0);
   const [methods, setMethods] = useState<WithdrawMethodOption[]>([]);
-  const [recentTransactions, setRecentTransactions] = useState<
-    WithdrawTransactionItem[]
-  >([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -89,7 +86,6 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
         setUserProfile(json.data.user);
         setMainBalance(Number(json.data.mainBalance || 0));
         setMethods(json.data.methods || []);
-        setRecentTransactions(json.data.recentTransactions || []);
       }
     } catch (err) {
       console.error("Gagal memuat layanan Withdraw:", err);
@@ -140,7 +136,6 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
         const json = await res.json();
         if (res.ok && json.success && json.data) {
           setMainBalance(Number(json.data.mainBalance || 0));
-          setRecentTransactions(json.data.recentTransactions || []);
           setActiveTx(json.data.transaction);
           if (json.data.transaction.status === "SUCCESS") {
             setStep("success");
@@ -196,10 +191,16 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
 
   const numericAmount = Number(amountStr || 0);
   const totalNeeded = numericAmount + (selectedMethod?.adminFee || 0);
+  const minRequiredAmount = selectedMethod
+    ? Math.max(
+        selectedMethod.minAmount || 0,
+        selectedMethod.code === "ATM_BANK" ? 50_000 : 20_000
+      )
+    : 20_000;
   const amountValid =
     Boolean(selectedMethod) &&
     Number.isSafeInteger(numericAmount) &&
-    numericAmount > 0 &&
+    numericAmount >= minRequiredAmount &&
     numericAmount <= (selectedMethod?.maxAmount ?? 10_000_000) &&
     totalNeeded <= mainBalance;
 
@@ -269,7 +270,6 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
 
       const data = json.data;
       setMainBalance(Number(data.mainBalance || 0));
-      setRecentTransactions(data.recentTransactions || []);
       setActiveTx(data.transaction);
       setPin("");
 
@@ -314,7 +314,6 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
 
       const data = json.data;
       setMainBalance(Number(data.mainBalance || 0));
-      setRecentTransactions(data.recentTransactions || []);
       setActiveTx(data.transaction);
       if (data.transaction.status === "SUCCESS") {
         setStep("success");
@@ -350,7 +349,6 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
       }
       const data = json.data;
       setMainBalance(Number(data.mainBalance || 0));
-      setRecentTransactions(data.recentTransactions || []);
       setActiveTx(null);
       setStep("review");
       onSuccess?.();
@@ -402,7 +400,7 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
             )}
           </div>
 
-          <span className="text-center font-raleway text-[16px] sm:text-[17px] font-extrabold text-[#022f3a] tracking-tight">
+          <span className="text-center font-heading text-[16px] sm:text-[17px] font-extrabold text-[#022f3a] tracking-tight">
             Withdraw
           </span>
 
@@ -437,18 +435,10 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
                 <Step1WithdrawMethod
                   mainBalance={mainBalance}
                   methods={methods}
-                  recentTransactions={recentTransactions}
                   onSelectMethod={(method) => {
                     setSelectedMethod(method);
                     setAmountStr("");
                     setStep("amount");
-                  }}
-                  onInspectTransaction={(txItem) => {
-                    setActiveTx(txItem);
-                    const left =
-                      new Date(txItem.expiresAt).getTime() - Date.now();
-                    setRemainingMs(Math.max(0, left));
-                    setStep("code");
                   }}
                 />
               )}
@@ -488,6 +478,7 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
                     if (pinError) setPinError("");
                   }}
                   onToggleFailed={setSimulateFailed}
+                  onSubmitPin={() => void handleSubmitPin()}
                 />
               )}
 

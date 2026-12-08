@@ -23,7 +23,7 @@ export default function Footer() {
 
           {/* Contact (WF 1_Landing Page: Call center: 021-12345678, Email: customer.support@ulet.id) */}
           <div className="md:col-span-4">
-            <h3 className="font-['Raleway'] font-extrabold text-sm sm:text-base text-white mb-4">
+            <h3 className="font-heading font-extrabold text-sm sm:text-base text-white mb-4">
               Bantuan &amp; Kontak
             </h3>
             <div className="space-y-3">
@@ -40,7 +40,7 @@ export default function Footer() {
 
           {/* Social Media (WF 1_Landing Page: Instagram, Facebook, X, Threads, Whatsapp, Blogger) */}
           <div className="md:col-span-3">
-            <h3 className="font-['Raleway'] font-extrabold text-sm sm:text-base text-white mb-4">
+            <h3 className="font-heading font-extrabold text-sm sm:text-base text-white mb-4">
               Ikuti Kami
             </h3>
             <div className="flex flex-wrap gap-2.5">
@@ -114,7 +114,15 @@ export default function Footer() {
           <p className="max-w-[720px] text-center sm:text-left leading-relaxed">
             © 2026 U-LET • Universal Wallet
           </p>
-          <span className="font-semibold shrink-0">Versi Konsep 1.0</span>
+          <div className="flex flex-wrap items-center justify-center gap-4 shrink-0">
+            <a href="/terms" className="hover:text-white underline underline-offset-2 transition-colors">
+              Syarat &amp; Ketentuan
+            </a>
+            <a href="/privacy" className="hover:text-white underline underline-offset-2 transition-colors">
+              Kebijakan Privasi
+            </a>
+            <span className="font-semibold">Versi Konsep 1.0</span>
+          </div>
         </div>
       </div>
     </footer>

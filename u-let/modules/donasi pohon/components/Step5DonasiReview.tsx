@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { DonasiFundingSource, DonasiProgramItem } from "../types";
@@ -23,7 +23,7 @@ export const Step5DonasiReview: React.FC<Step5DonasiReviewProps> = ({
 }) => {
   return (
     <div className="max-w-[580px] mx-auto animate-fadeIn">
-      <h2 className="font-raleway text-[21px] font-bold text-[#022f3a] mb-4">
+      <h2 className="font-heading text-[21px] font-bold text-[#022f3a] mb-4">
         Ringkasan Donasi
       </h2>
 
@@ -32,7 +32,7 @@ export const Step5DonasiReview: React.FC<Step5DonasiReviewProps> = ({
         <small className="block text-[12px] font-bold uppercase tracking-[0.06em] text-[#456d5c] mb-1">
           Nominal donasi
         </small>
-        <strong className="font-raleway text-[30px] sm:text-[34px] font-extrabold text-[#022f3a]">
+        <strong className="font-heading text-[30px] sm:text-[34px] font-extrabold text-[#022f3a]">
           {formatDonasiMoney(amount)}
         </strong>
       </div>
@@ -54,7 +54,7 @@ export const Step5DonasiReview: React.FC<Step5DonasiReviewProps> = ({
           <small className="block text-[10px] font-extrabold tracking-[0.08em] text-[#009339] uppercase mb-0.5">
             TUJUAN DONASI
           </small>
-          <b className="block font-raleway text-[15px] font-bold text-[#022f3a] truncate">
+          <b className="block font-heading text-[15px] font-bold text-[#022f3a] truncate">
             {program.name}
           </b>
           <span className="block text-[12.5px] text-[#667f83] truncate">

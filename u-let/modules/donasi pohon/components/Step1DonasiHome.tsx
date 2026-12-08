@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { History, Sprout } from "lucide-react";
@@ -23,7 +23,7 @@ export const Step1DonasiHome: React.FC<Step1DonasiHomeProps> = ({
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ebf8e6] text-[#009339] mb-5 transition-colors group-hover:bg-[#7ed957] group-hover:text-[#022f3a]">
             <Sprout className="w-6 h-6" />
           </span>
-          <h2 className="font-raleway text-[21px] font-bold text-[#022f3a] mb-2">
+          <h2 className="font-heading text-[21px] font-bold text-[#022f3a] mb-2">
             Buat Donasi
           </h2>
           <p className="text-[14px] leading-relaxed text-[#5c7579]">
@@ -40,7 +40,7 @@ export const Step1DonasiHome: React.FC<Step1DonasiHomeProps> = ({
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ebf8e6] text-[#009339] mb-5 transition-colors group-hover:bg-[#7ed957] group-hover:text-[#022f3a]">
             <History className="w-6 h-6" />
           </span>
-          <h2 className="font-raleway text-[21px] font-bold text-[#022f3a] mb-2">
+          <h2 className="font-heading text-[21px] font-bold text-[#022f3a] mb-2">
             Riwayat Donasi
           </h2>
           <p className="text-[14px] leading-relaxed text-[#5c7579]">

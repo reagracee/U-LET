@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import { UserProfileData, UpdateProfileInput } from "../types";
@@ -198,7 +198,7 @@ export const EditProfileSubpage: React.FC<EditProfileSubpageProps> = ({
           <span className="text-[10px] tracking-[0.16em] uppercase font-extrabold text-[#009339] block mb-1">
             EDIT PROFILE
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#022f3a] font-['Raleway'] leading-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#022f3a] font-heading leading-tight">
             Edit Profil
           </h1>
           <p className="text-xs text-[#71858a] mt-0.5">
@@ -373,7 +373,7 @@ export const EditProfileSubpage: React.FC<EditProfileSubpageProps> = ({
             <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase block mb-1">
               EMAIL VERIFICATION
             </span>
-            <h2 className="text-xl sm:text-2xl font-black font-['Raleway'] text-[#022f3a] tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-black font-heading text-[#022f3a] tracking-tight">
               Verifikasi Alamat Email
             </h2>
             <p className="text-xs text-[#718784] mt-1 mb-4 leading-relaxed">

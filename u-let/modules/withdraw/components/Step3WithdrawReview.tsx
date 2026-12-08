@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { Lock } from "lucide-react";
@@ -23,7 +23,7 @@ export const Step3WithdrawReview: React.FC<Step3WithdrawReviewProps> = ({
 
   return (
     <div className="max-w-[580px] mx-auto space-y-4 animate-fadeIn">
-      <h2 className="font-raleway text-[21px] font-bold text-[#022f3a]">
+      <h2 className="font-heading text-[21px] font-bold text-[#022f3a]">
         Ringkasan Withdraw
       </h2>
 
@@ -32,7 +32,7 @@ export const Step3WithdrawReview: React.FC<Step3WithdrawReviewProps> = ({
         <small className="block text-[12px] font-bold uppercase tracking-[0.06em] text-[#456d5c] mb-1">
           Total Penarikan
         </small>
-        <strong className="font-raleway text-[30px] sm:text-[34px] font-extrabold text-[#022f3a]">
+        <strong className="font-heading text-[30px] sm:text-[34px] font-extrabold text-[#022f3a]">
           {formatWithdrawRupiah(total)}
         </strong>
       </div>

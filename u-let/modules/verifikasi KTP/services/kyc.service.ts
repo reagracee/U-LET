@@ -159,6 +159,10 @@ export class KycService {
         where: { id: user.id },
         data: { nama: input.ocrData.nama },
       });
+      await prisma.userProfile.updateMany({
+        where: { userId: user.id },
+        data: { nama_lengkap: input.ocrData.nama, waktu_diperbarui: new Date() },
+      });
     }
 
     return {
@@ -231,6 +235,14 @@ export class KycService {
       data: {
         status_kyc: true,
         limit_transaksi: 20000000,
+      },
+    });
+
+    await prisma.userProfile.updateMany({
+      where: { userId: user.id },
+      data: {
+        status_kyc: "VERIFIED",
+        waktu_diperbarui: new Date(),
       },
     });
 

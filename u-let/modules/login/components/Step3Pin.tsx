@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface Step3PinProps {
   pin: string;
@@ -23,6 +23,64 @@ export const Step3Pin: React.FC<Step3PinProps> = ({
 }) => {
   const [showPin, setShowPin] = useState<boolean>(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const pinRef = useRef(pin);
+  const isLoadingRef = useRef(isLoading);
+  const setPinRef = useRef(setPin);
+  const onSubmitRef = useRef(onSubmit);
+
+  useEffect(() => {
+    pinRef.current = pin;
+  }, [pin]);
+  useEffect(() => {
+    isLoadingRef.current = isLoading;
+  }, [isLoading]);
+  useEffect(() => {
+    setPinRef.current = setPin;
+  }, [setPin]);
+  useEffect(() => {
+    onSubmitRef.current = onSubmit;
+  }, [onSubmit]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isLoadingRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+      ) {
+        return;
+      }
+
+      const current = pinRef.current;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setLocalError(null);
+        if (current.length < 6) {
+          const next = current + e.key;
+          pinRef.current = next;
+          setPinRef.current(next);
+        }
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setLocalError(null);
+        const next = current.slice(0, -1);
+        pinRef.current = next;
+        setPinRef.current(next);
+      } else if (e.key === "Delete" || e.key === "Escape") {
+        e.preventDefault();
+        setLocalError(null);
+        pinRef.current = "";
+        setPinRef.current("");
+      } else if (e.key === "Enter" && current.length === 6) {
+        e.preventDefault();
+        onSubmitRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setLocalError(null);
@@ -86,6 +144,7 @@ export const Step3Pin: React.FC<Step3PinProps> = ({
               id="pinCode"
               type={showPin ? "text" : "password"}
               inputMode="numeric"
+              autoFocus
               autoComplete="current-password"
               maxLength={6}
               pattern="[0-9]{6}"

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { BrandLogo } from "@/components/brand";
@@ -60,7 +60,7 @@ export const Step1Panduan: React.FC<Step1PanduanProps> = ({
           </div>
 
           <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold font-['Raleway'] tracking-tight mb-2">
+            <h2 className="text-2xl sm:text-3xl font-extrabold font-heading tracking-tight mb-2">
               Kenapa perlu verifikasi?
             </h2>
             <p className="text-xs text-[#c1ddd2] leading-relaxed">
@@ -78,7 +78,7 @@ export const Step1Panduan: React.FC<Step1PanduanProps> = ({
                 <small className="block text-[9px] font-bold text-[#a0c5bd] tracking-wider uppercase">
                   Sebelum Verifikasi
                 </small>
-                <strong className="block text-base sm:text-lg font-black font-['Raleway'] text-white mt-1">
+                <strong className="block text-base sm:text-lg font-black font-heading text-white mt-1">
                   Rp 2.000.000
                 </strong>
                 <span className="text-[10px] text-[#b8d6cd] leading-tight block mt-0.5">
@@ -89,7 +89,7 @@ export const Step1Panduan: React.FC<Step1PanduanProps> = ({
                 <small className="block text-[9px] font-bold text-[#c7f8a7] tracking-wider uppercase">
                   Setelah Verifikasi
                 </small>
-                <strong className="block text-base sm:text-lg font-black font-['Raleway'] text-[#bcf597] mt-1">
+                <strong className="block text-base sm:text-lg font-black font-heading text-[#bcf597] mt-1">
                   Rp 20.000.000
                 </strong>
                 <span className="text-[10px] text-[#d6f8be] leading-tight block mt-0.5">
@@ -152,7 +152,7 @@ export const Step1Panduan: React.FC<Step1PanduanProps> = ({
         <div className="space-y-6">
           {/* Header */}
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold font-['Raleway'] text-[#022f3a] tracking-tight mb-2">
+            <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-[#022f3a] tracking-tight mb-2">
               Yuk, verifikasi identitasmu!
             </h1>
             <p className="text-xs sm:text-sm text-[#7c9091] leading-relaxed">
@@ -187,7 +187,7 @@ export const Step1Panduan: React.FC<Step1PanduanProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-extrabold font-['Raleway'] text-[#022f3a]">
+                <h3 className="text-sm font-extrabold font-heading text-[#022f3a]">
                   Langkah verifikasi
                 </h3>
                 <p className="text-[11px] text-[#71858a]">Kenali prosesnya sebelum mulai.</p>

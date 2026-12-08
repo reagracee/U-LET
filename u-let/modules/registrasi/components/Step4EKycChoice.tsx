@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { ShieldAlert, ShieldCheck, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
@@ -23,7 +23,7 @@ export default function Step4EKycChoice({
         <span className="text-[10px] font-black tracking-widest text-[#009339] uppercase block mb-1">
           LANGKAH 04 · VERIFIKASI IDENTITAS
         </span>
-        <h1 className="font-['Raleway'] font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
+        <h1 className="font-heading font-black text-2xl sm:text-3xl text-[#022f3a] mb-2">
           Lengkapi verifikasi KTP
         </h1>
         <p className="text-xs sm:text-sm text-[#7c9091] leading-relaxed">
@@ -62,7 +62,7 @@ export default function Step4EKycChoice({
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <h3 className="font-['Raleway'] font-extrabold text-sm sm:text-base text-[#022f3a]">
+                <h3 className="font-heading font-extrabold text-sm sm:text-base text-[#022f3a]">
                   Akun belum terverifikasi
                 </h3>
                 <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#edf1ed] text-[#556968]">
@@ -99,7 +99,7 @@ export default function Step4EKycChoice({
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <h3 className="font-['Raleway'] font-extrabold text-sm sm:text-base text-[#022f3a]">
+                <h3 className="font-heading font-extrabold text-sm sm:text-base text-[#022f3a]">
                   Akun terverifikasi (e-KYC)
                 </h3>
                 <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#dff5d6] text-[#196b34] flex items-center gap-1">

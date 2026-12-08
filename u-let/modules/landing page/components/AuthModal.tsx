@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { X, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { RegisterAuthSchema } from "../schemas/auth.schema";
 import { BrandIcon } from "@/components/brand";
+import { UletPolicyModal } from "@/components/legal/UletPolicyModal";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -18,6 +20,7 @@ export default function AuthModal({
   onClose,
   onSuccess,
 }: AuthModalProps) {
+  const router = useRouter();
   const [mode, setMode] = useState<"daftar" | "masuk">(initialMode);
   const [nama, setNama] = useState("");
   const [emailOrPhone, setEmailOrPhone] = useState("");
@@ -25,6 +28,7 @@ export default function AuthModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resultSuccess, setResultSuccess] = useState<string | null>(null);
+  const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
 
   if (!isOpen) return null;
 
@@ -91,9 +95,9 @@ export default function AuthModal({
       setTimeout(() => {
         onClose();
         if (mode === "daftar") {
-          window.location.href = "/registrasi";
+          router.push("/registrasi");
         } else {
-          window.location.href = "/dashboard";
+          router.push("/dashboard");
         }
       }, 1200);
     } catch (err: unknown) {
@@ -131,7 +135,7 @@ export default function AuthModal({
             AUTENTIKASI &amp; SESI
           </span>
         </div>
-        <h2 id="modalTitle" className="font-['Raleway'] font-extrabold text-2xl text-[#022f3a] mb-2">
+        <h2 id="modalTitle" className="font-heading font-extrabold text-2xl text-[#022f3a] mb-2">
           {mode === "daftar" ? "Daftar Akun Baru" : "Masuk ke Akun Terdaftar"}
         </h2>
         <p className="text-xs sm:text-sm text-[#718589] leading-relaxed mb-6">
@@ -285,11 +289,32 @@ export default function AuthModal({
           </div>
 
           <p className="text-[10px] text-[#8a9a9b] text-center mt-3 leading-relaxed">
-            * Memenuhi alur US-01 (Landing Page) &amp; alur US-02/US-03. Kata sandi di-hash
-            secara aman menggunakan bcrypt dengan validasi Zod.
+            Dengan mendaftar atau masuk, Anda menyetujui{" "}
+            <button
+              type="button"
+              onClick={() => setPolicyModal("terms")}
+              className="font-bold text-[#022f3a] hover:text-[#009339] underline underline-offset-2 cursor-pointer"
+            >
+              Syarat dan Ketentuan
+            </button>{" "}
+            serta{" "}
+            <button
+              type="button"
+              onClick={() => setPolicyModal("privacy")}
+              className="font-bold text-[#022f3a] hover:text-[#009339] underline underline-offset-2 cursor-pointer"
+            >
+              Kebijakan Privasi
+            </button>{" "}
+            U-LET.
           </p>
         </form>
       </div>
+
+      <UletPolicyModal
+        policyType={policyModal}
+        onClose={() => setPolicyModal(null)}
+        actionLabel="Saya Mengerti"
+      />
     </div>
   );
 }

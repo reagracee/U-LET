@@ -320,10 +320,20 @@ export class ProfileService {
     // 2. Hash 6-digit PIN baru menggunakan bcrypt
     const hashedNewPin = await bcrypt.hash(input.pinBaru, 10);
 
-    // 3. Simpan PIN baru ke tabel User
+    // 3. Simpan PIN baru ke tabel User & UserSecurityCredential
     await prisma.user.update({
       where: { id: user.id },
       data: { pin_hash: hashedNewPin },
+    });
+
+    await prisma.userSecurityCredential.updateMany({
+      where: { userId: user.id },
+      data: {
+        pin_hash_aktif: hashedNewPin,
+        jumlah_gagal_verifikasi: 0,
+        status_kunci_pin: false,
+        waktu_pin_diperbarui: new Date(),
+      },
     });
 
     // 4. Catat log keamanan

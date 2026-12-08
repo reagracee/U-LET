@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Lock, Delete, RotateCcw, AlertCircle, Loader2 } from "lucide-react";
 
 interface QrisStep3PinProps {
@@ -40,22 +40,41 @@ export function QrisStep3Pin({
     setPin("");
   };
 
-  const handleConfirm = async () => {
+  const handleConfirm = useCallback(async () => {
     if (pin.length !== 6 || isLoading) return;
     try {
       setPinError(null);
       await onSubmitPin(pin, simulateRollback);
-    } catch (err: any) {
-      setPinError(err.message || "PIN yang Anda masukkan salah. Coba lagi.");
+    } catch (err: unknown) {
+      setPinError(
+        err instanceof Error
+          ? err.message
+          : "PIN yang Anda masukkan salah. Coba lagi."
+      );
       setPin("");
     }
-  };
+  }, [pin, isLoading, onSubmitPin, simulateRollback]);
+
+  const pinLengthRef = useRef(0);
+  const confirmRef = useRef(handleConfirm);
+  const loadingRef = useRef(isLoading);
+
+  useEffect(() => {
+    pinLengthRef.current = pin.length;
+  }, [pin]);
+  useEffect(() => {
+    confirmRef.current = handleConfirm;
+  }, [handleConfirm]);
+  useEffect(() => {
+    loadingRef.current = isLoading;
+  }, [isLoading]);
 
   // Keyboard listener for 0-9, Backspace, Delete/Escape, Enter
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isLoading) return;
-      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
+      if (loadingRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)) {
         if ((e.target as HTMLElement).getAttribute("type") !== "checkbox") return;
       }
 
@@ -71,17 +90,15 @@ export function QrisStep3Pin({
         e.preventDefault();
         setPinError(null);
         setPin("");
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && pinLengthRef.current === 6) {
         e.preventDefault();
-        if (pin.length === 6) {
-          handleConfirm();
-        }
+        void confirmRef.current();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [pin, isLoading, simulateRollback]);
+  }, []);
 
   return (
     <div className="space-y-5">

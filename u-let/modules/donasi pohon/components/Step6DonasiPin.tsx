@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Lock } from "lucide-react";
 import { formatDonasiMoney } from "../utils/donasi-helpers";
 
@@ -15,6 +15,7 @@ interface Step6DonasiPinProps {
   onPinChange: (nextPin: string) => void;
   onTogglePending: (checked: boolean) => void;
   onToggleFailed: (checked: boolean) => void;
+  onSubmitPin?: () => void;
 }
 
 const KEYPAD_KEYS = [
@@ -43,7 +44,26 @@ export const Step6DonasiPin: React.FC<Step6DonasiPinProps> = ({
   onPinChange,
   onTogglePending,
   onToggleFailed,
+  onSubmitPin,
 }) => {
+  const pinRef = useRef(pin);
+  const submittingRef = useRef(isSubmitting);
+  const onPinChangeRef = useRef(onPinChange);
+  const onSubmitPinRef = useRef(onSubmitPin);
+
+  useEffect(() => {
+    pinRef.current = pin;
+  }, [pin]);
+  useEffect(() => {
+    submittingRef.current = isSubmitting;
+  }, [isSubmitting]);
+  useEffect(() => {
+    onPinChangeRef.current = onPinChange;
+  }, [onPinChange]);
+  useEffect(() => {
+    onSubmitPinRef.current = onSubmitPin;
+  }, [onSubmitPin]);
+
   const handleKeyPress = (key: string) => {
     if (isSubmitting) return;
     if (key === "clear") {
@@ -61,18 +81,42 @@ export const Step6DonasiPin: React.FC<Step6DonasiPinProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isSubmitting) return;
-      if (/^\d$/.test(e.key) && pin.length < 6) {
-        onPinChange(pin + e.key);
+      if (submittingRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
+        target.getAttribute("type") !== "checkbox"
+      ) {
+        return;
+      }
+
+      const current = pinRef.current;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        if (current.length < 6) {
+          const next = current + e.key;
+          pinRef.current = next;
+          onPinChangeRef.current(next);
+        }
       } else if (e.key === "Backspace") {
-        onPinChange(pin.slice(0, -1));
-      } else if (e.key === "Escape") {
-        onPinChange("");
+        e.preventDefault();
+        const next = current.slice(0, -1);
+        pinRef.current = next;
+        onPinChangeRef.current(next);
+      } else if (e.key === "Delete" || e.key === "Escape") {
+        e.preventDefault();
+        pinRef.current = "";
+        onPinChangeRef.current("");
+      } else if (e.key === "Enter" && current.length === 6) {
+        e.preventDefault();
+        onSubmitPinRef.current?.();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pin, isSubmitting, onPinChange]);
+  }, []);
 
   return (
     <div className="max-w-[440px] mx-auto animate-fadeIn">
@@ -81,7 +125,7 @@ export const Step6DonasiPin: React.FC<Step6DonasiPinProps> = ({
           <Lock className="w-5 h-5" />
         </div>
 
-        <h2 className="font-raleway text-[20px] font-bold text-[#022f3a] mb-1.5">
+        <h2 className="font-heading text-[20px] font-bold text-[#022f3a] mb-1.5">
           Masukkan PIN U-LET
         </h2>
 

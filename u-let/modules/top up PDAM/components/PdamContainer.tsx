@@ -406,6 +406,7 @@ export const PdamContainer: React.FC<PdamContainerProps> = ({
               }}
               onTogglePending={setSimulatePending}
               onToggleFailed={setSimulateFailed}
+              onSubmitPin={() => void handleConfirmPinPayment()}
             />
           ) : step === "result" && receipt ? (
             <Step7PdamResult receipt={receipt} receiptRef={receiptRef} />

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useRef } from "react";
 import { Check, Download, Layers, X } from "lucide-react";
@@ -63,7 +63,7 @@ export const RiwayatReceiptModal: React.FC<RiwayatReceiptModalProps> = ({
         className="w-full max-w-[520px] max-h-[90vh] flex flex-col rounded-[24px] bg-white border border-[#dce8de] shadow-[0_24px_60px_rgba(2,47,58,0.24)] overflow-hidden animate-fadeIn"
       >
         <header className="shrink-0 flex items-center justify-between px-5 h-[58px] border-b border-[#e8f0e9] bg-white">
-          <span className="font-raleway text-[15px] font-extrabold text-[#022f3a]">
+          <span className="font-heading text-[15px] font-extrabold text-[#022f3a]">
             Detail Resi Digital
           </span>
           <button
@@ -99,11 +99,11 @@ export const RiwayatReceiptModal: React.FC<RiwayatReceiptModalProps> = ({
                 <span>SNAP SETTLED</span>
               </div>
 
-              <h3 className="font-raleway text-[17px] font-bold text-[#022f3a] mb-1">
+              <h3 className="font-heading text-[17px] font-bold text-[#022f3a] mb-1">
                 {transaction.title}
               </h3>
 
-              <div className="font-raleway text-[26px] font-extrabold text-[#022f3a]">
+              <div className="font-heading text-[26px] font-extrabold text-[#022f3a]">
                 {formatRupiahPlain(transaction.debit)}
               </div>
               <div className="text-[12px] text-[#607b7e] mt-0.5">

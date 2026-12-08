@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo } from "react";
 import { Check, Clock, Copy, History, Loader2 } from "lucide-react";
@@ -58,7 +58,7 @@ export const Step5WithdrawCode: React.FC<Step5WithdrawCodeProps> = ({
           <div className="mx-auto mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#fff8e4] text-[#b7791f]">
             <Loader2 className="w-7 h-7 animate-spin" />
           </div>
-          <h2 className="font-raleway text-[21px] font-bold text-[#022f3a] mb-2">
+          <h2 className="font-heading text-[21px] font-bold text-[#022f3a] mb-2">
             Memeriksa Status Mitra
           </h2>
           <p className="text-[13.5px] leading-relaxed text-[#5c7579] max-w-[420px] mx-auto mb-5">
@@ -81,7 +81,7 @@ export const Step5WithdrawCode: React.FC<Step5WithdrawCodeProps> = ({
           <div className="mx-auto mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#e8f4f2] text-[#022f3a] border border-[#c7e0dc]">
             <History className="w-7 h-7" />
           </div>
-          <h2 className="font-raleway text-[21px] font-bold text-[#022f3a] mb-2">
+          <h2 className="font-heading text-[21px] font-bold text-[#022f3a] mb-2">
             Kode Penarikan Kedaluwarsa
           </h2>
           <p className="text-[13.5px] leading-relaxed text-[#5c7579] max-w-[430px] mx-auto mb-5">
@@ -93,7 +93,7 @@ export const Step5WithdrawCode: React.FC<Step5WithdrawCodeProps> = ({
             <small className="block text-[11px] font-bold uppercase tracking-[0.07em] text-[#456d5c] mb-1">
               Dana Dikembalikan
             </small>
-            <strong className="font-raleway text-[28px] font-extrabold text-[#009339]">
+            <strong className="font-heading text-[28px] font-extrabold text-[#009339]">
               +{formatWithdrawRupiah(transaction.totalHeld)}
             </strong>
           </div>
@@ -127,7 +127,7 @@ export const Step5WithdrawCode: React.FC<Step5WithdrawCodeProps> = ({
     <div className="max-w-[600px] mx-auto space-y-4 animate-fadeIn">
       {/* Header Status */}
       <div className="flex items-center justify-between">
-        <h2 className="font-raleway text-[21px] font-bold text-[#022f3a]">
+        <h2 className="font-heading text-[21px] font-bold text-[#022f3a]">
           Kode Penarikan
         </h2>
         <span className="inline-flex items-center rounded-full border border-[#f4e0a8] bg-[#fff8e4] px-3 py-1 text-[11px] font-extrabold tracking-[0.06em] text-[#b7791f]">
@@ -263,7 +263,7 @@ export const Step5WithdrawCode: React.FC<Step5WithdrawCodeProps> = ({
 
       {/* Cara Mencairkan Dana */}
       <section className="rounded-[20px] border border-[#dce8de] bg-white p-5 shadow-[0_6px_18px_rgba(2,47,58,0.03)]">
-        <h3 className="font-raleway text-[14.5px] font-bold text-[#022f3a] mb-3">
+        <h3 className="font-heading text-[14.5px] font-bold text-[#022f3a] mb-3">
           Cara mencairkan dana
         </h3>
         <ol className="space-y-2.5 text-[13.5px] text-[#455e62]">

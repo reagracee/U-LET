@@ -99,6 +99,7 @@ export class RiwayatTransaksiService {
     const user = await resolveActiveUser(userId);
 
     const [
+      userProfile,
       unifiedRows,
       qrisTxs,
       transferTxs,
@@ -112,6 +113,10 @@ export class RiwayatTransaksiService {
       treeDonations,
       withdrawTxs,
     ] = await Promise.all([
+      prisma.userProfile.findUnique({
+        where: { userId: user.id },
+        select: { nama_lengkap: true, email: true, status_kyc: true },
+      }),
       prisma.unifiedTransaction.findMany({
         where: { userId: user.id },
         include: {
@@ -805,9 +810,9 @@ export class RiwayatTransaksiService {
     return {
       user: {
         id: user.id,
-        fullName: user.nama || "Pengguna U-LET",
-        email: user.email || "demo@ulet.id",
-        statusKyc: Boolean(user.status_kyc),
+        fullName: userProfile?.nama_lengkap || user.nama || "Pengguna U-LET",
+        email: userProfile?.email || user.email || "demo@ulet.id",
+        statusKyc: Boolean(user.status_kyc || userProfile?.status_kyc === "VERIFIED"),
         unreadNotifications: 0,
       },
       transactions: filtered,
