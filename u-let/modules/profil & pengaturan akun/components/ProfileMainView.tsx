@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -294,7 +294,7 @@ export const ProfileMainView: React.FC<ProfileMainViewProps> = ({
           {/* Menu Pengaturan */}
           <button
             type="button"
-            onClick={() => onOpenModal("settings")}
+            onClick={() => router.push("/pengaturan")}
             className="w-full p-3 rounded-xl flex items-center justify-between text-left hover:bg-[#f6faf4] transition-colors group cursor-pointer"
           >
             <div className="flex items-center gap-3">

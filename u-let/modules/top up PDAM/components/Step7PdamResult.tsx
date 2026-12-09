@@ -86,16 +86,6 @@ export const Step7PdamResult: React.FC<Step7PdamResultProps> = ({
         ref={receiptRef}
         className="relative rounded-[18px] border border-[#e0e9e1] bg-white px-5 py-6 sm:px-7 shadow-[0_8px_24px_rgba(2,47,58,0.06)] overflow-hidden"
       >
-        <div
-          className={`absolute inset-x-0 top-0 h-1.5 ${
-            isSuccess
-              ? "bg-gradient-to-r from-[#7ed957] to-[#009339]"
-              : isPending
-              ? "bg-[#e3a022]"
-              : "bg-[#d6514b]"
-          }`}
-        />
-
         {/* Brand Header U-LET resmi */}
         <div className="mx-auto mb-2.5 w-fit px-4 py-2 rounded-xl bg-white border border-[#e7eee8] shadow-2xs flex items-center justify-center">
           <BrandLogo variant="default" className="w-auto h-7 object-contain" />

@@ -182,35 +182,58 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
                 <div className="px-2 py-0.5 text-[11px] font-bold text-[#61787d]">
                   {filteredResults.length} pengguna ditemukan
                 </div>
-                {filteredResults.map((user) => (
-                  <div
-                    key={user.id}
-                    className="flex items-center gap-2.5 p-2 rounded-xl border border-[#e7eee8] bg-white hover:bg-[#f8fbf8]"
-                  >
-                    <span className="w-9 h-9 rounded-xl bg-[#eaf4f5] text-[#317785] font-heading font-extrabold text-xs grid place-items-center shrink-0">
-                      {getInitials(user.name)}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <b className="block text-xs font-bold text-[#163e43] truncate">
-                        {user.name}
-                      </b>
-                      <small className="block text-[11px] text-[#8a9993]">
-                        {formatMaskedPhoneDisplay(user.phone)}
-                      </small>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onAddMember(user);
-                        setSearchQuery("");
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#eef8e9] hover:bg-[#e1f3da] border border-[#dcefd4] text-[#287341] font-bold text-xs transition-colors cursor-pointer"
+                {filteredResults.map((user) => {
+                  const canJoinSplitBill = user.allowSplitBill !== false;
+                  return (
+                    <div
+                      key={user.id}
+                      className="flex items-center gap-2.5 p-2 rounded-xl border border-[#e7eee8] bg-white hover:bg-[#f8fbf8]"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Tambah</span>
-                    </button>
-                  </div>
-                ))}
+                      <span className="w-9 h-9 rounded-xl bg-[#eaf4f5] text-[#317785] font-heading font-extrabold text-xs grid place-items-center shrink-0 overflow-hidden">
+                        {user.avatarUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={user.avatarUrl}
+                            alt={user.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          getInitials(user.name)
+                        )}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <b className="block text-xs font-bold text-[#163e43] truncate">
+                          {user.name}
+                        </b>
+                        <small className="block text-[11px] text-[#8a9993]">
+                          {formatMaskedPhoneDisplay(user.phone)}
+                        </small>
+                        {!canJoinSplitBill && (
+                          <span className="inline-block mt-0.5 text-[10px] font-bold text-[#c64a42]">
+                            Izin Split Bill dinonaktifkan pengguna
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canJoinSplitBill}
+                        onClick={() => {
+                          if (!canJoinSplitBill) return;
+                          onAddMember(user);
+                          setSearchQuery("");
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold text-xs transition-colors ${
+                          canJoinSplitBill
+                            ? "bg-[#eef8e9] hover:bg-[#e1f3da] border-[#dcefd4] text-[#287341] cursor-pointer"
+                            : "bg-[#f3f5f4] border-[#dfe5e2] text-[#8d9c96] cursor-not-allowed"
+                        }`}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{canJoinSplitBill ? "Tambah" : "Dibatasi"}</span>
+                      </button>
+                    </div>
+                  );
+                })}
               </>
             )}
           </div>
@@ -239,13 +262,22 @@ export const SplitBillAddMembers: React.FC<SplitBillAddMembersProps> = ({
                 }`}
               >
                 <span
-                  className={`w-9 h-9 rounded-xl font-heading font-extrabold text-xs grid place-items-center ${
+                  className={`w-9 h-9 rounded-xl font-heading font-extrabold text-xs grid place-items-center overflow-hidden ${
                     member.isCreator
                       ? "bg-[#eef8e8] text-[#2c8242]"
                       : "bg-[#eaf4f5] text-[#317785]"
                   }`}
                 >
-                  {getInitials(member.name)}
+                  {member.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={member.avatarUrl}
+                      alt={member.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    getInitials(member.name)
+                  )}
                 </span>
 
                 <div className="min-w-0">

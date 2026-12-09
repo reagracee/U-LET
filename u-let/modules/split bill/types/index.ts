@@ -27,6 +27,8 @@ export interface SplitBillUserRef {
   id: string;
   name: string;
   phone: string;
+  avatarUrl?: string | null;
+  allowSplitBill?: boolean;
 }
 
 export interface SplitBillPaymentInfo {
@@ -43,6 +45,7 @@ export interface SplitBillMemberItem {
   userId: string;
   name: string;
   phone: string;
+  avatarUrl?: string | null;
   isCreator: boolean;
   addMethod: string;
   share: number;

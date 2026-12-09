@@ -217,7 +217,7 @@ export const Step7PlnResult: React.FC<Step7PlnResultProps> = ({
               </div>
             ))}
 
-            <div className="grid grid-cols-[0.9fr_1.1fr] gap-3 py-2.5 bg-[#f2f9ef] -mx-5 px-5 sm:-mx-6 sm:px-6">
+            <div className="grid grid-cols-[0.9fr_1.1fr] gap-3 py-2.5 bg-white">
               <span className="font-bold text-[#316f43]">Total Pembayaran</span>
               <strong className="text-right text-[13px] font-heading font-extrabold text-[#00873a]">
                 {formatPlnMoney(receipt.totalPayment)}
@@ -244,7 +244,7 @@ export const Step7PlnResult: React.FC<Step7PlnResultProps> = ({
         {isSuccess && receipt.serviceType === "TOKEN" && receipt.stroomToken && (
           <section
             aria-label="Stroom Token PLN"
-            className="rounded-[17px] border border-[#dcebd7] bg-gradient-to-br from-[#f5fbf1] to-[#edf8e8] p-5 shadow-[0_7px_18px_rgba(30,105,49,0.055)]"
+            className="rounded-[17px] border border-[#dce8df] bg-white p-5 shadow-[0_7px_18px_rgba(2,47,58,0.055)]"
           >
             <div className="flex items-center gap-2.5 mb-3.5">
               <span className="w-8.5 h-8.5 rounded-xl bg-[#dff0d8] text-[#218047] grid place-items-center shrink-0">

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useRef } from "react";
 import { Check, Download, Layers, X } from "lucide-react";
@@ -76,25 +76,25 @@ export const RiwayatReceiptModal: React.FC<RiwayatReceiptModalProps> = ({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-5 bg-[#fafdfa]">
+        <div className="flex-1 overflow-y-auto p-5 bg-white">
           <div
             ref={receiptRef}
             className="rounded-[20px] border border-[#dce8de] bg-white overflow-hidden shadow-[0_8px_24px_rgba(2,47,58,0.05)]"
           >
-            {/* Brand & Amount Banner */}
-            <div className="bg-gradient-to-br from-[#f2faee] via-[#eaf6e5] to-[#e2f1dc] px-5 pt-5 pb-4 text-center border-b border-[#e3efe1]">
-              <div className="inline-flex items-center justify-center rounded-[12px] bg-white border border-[#e3ece2] px-4 py-1.5 mb-2 shadow-2xs">
+            {/* Brand & Amount Banner (Full White Receipt Style) */}
+            <div className="bg-white px-5 pt-5 pb-4 text-center border-b border-dashed border-[#dce8de]">
+              <div className="inline-flex items-center justify-center rounded-[12px] bg-white border border-[#eef3ef] px-4 py-1.5 mb-2 shadow-2xs">
                 <BrandLogo
                   variant="default"
                   imgClassName="w-auto h-6 object-contain"
                 />
               </div>
 
-              <div className="text-[10px] font-extrabold tracking-[0.14em] text-[#557468] uppercase mb-3">
+              <div className="text-[10px] font-extrabold tracking-[0.14em] text-[#71858a] uppercase mb-3">
                 BUKTI TRANSAKSI &amp; AUDIT LOG
               </div>
 
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#cce4c7] px-3 py-1 text-[11px] font-extrabold text-[#009339] mb-2.5">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf8e5] border border-[#cbe9c1] px-3 py-1 text-[11px] font-extrabold text-[#27934d] mb-2.5">
                 <Check className="w-3.5 h-3.5 stroke-[2.8]" />
                 <span>SNAP SETTLED</span>
               </div>
@@ -133,7 +133,7 @@ export const RiwayatReceiptModal: React.FC<RiwayatReceiptModalProps> = ({
             </div>
 
             {/* Rincian Pemotongan Saldo Multi-Wallet (BR-03) */}
-            <div className="px-5 py-4 bg-[#fcfefd]">
+            <div className="px-5 py-4 bg-white">
               <div className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-[0.07em] uppercase text-[#53716a] mb-3">
                 <Layers className="w-3.5 h-3.5 text-[#009339]" />
                 <span>

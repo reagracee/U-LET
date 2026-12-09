@@ -74,6 +74,21 @@ export async function ensureSplitBillContacts() {
       },
     });
 
+    await prisma.userSettingsNavigationHub.upsert({
+      where: { userId: user.id },
+      update: {},
+      create: {
+        userId: user.id,
+        privasi_foto_profil: true,
+        izin_split_bill: true,
+        notif_subscription_reminder: true,
+        notif_smart_budgeting: true,
+        notif_aktivitas_transaksi: true,
+        notif_update_edukasi: false,
+        notif_marketing: false,
+      },
+    });
+
     contacts[item.email] = {
       id: user.id,
       nama: user.nama || item.nama,

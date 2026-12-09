@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { Check, Clock, X } from "lucide-react";
@@ -73,22 +73,22 @@ export const Step7DonasiResult: React.FC<Step7DonasiResultProps> = ({
         ref={receiptRef}
         className="rounded-[24px] border border-[#dce8de] bg-white overflow-hidden shadow-[0_14px_36px_rgba(2,47,58,0.07)]"
       >
-        {/* Brand Header Banner */}
-        <div className="bg-gradient-to-br from-[#f2faee] via-[#eaf6e5] to-[#e2f1dc] px-6 pt-6 pb-5 text-center border-b border-[#e3efe1]">
-          <div className="inline-flex items-center justify-center rounded-[14px] bg-white border border-[#e3ece2] px-5 py-2 mb-2.5 shadow-sm">
+        {/* Brand Header Banner (Full White Receipt Style) */}
+        <div className="bg-white px-6 pt-6 pb-5 text-center border-b border-dashed border-[#dce8de]">
+          <div className="inline-flex items-center justify-center rounded-xl bg-white border border-[#eef3ef] px-4 py-2 mb-2.5 shadow-2xs">
             <BrandLogo variant="default" imgClassName="w-auto h-7 object-contain" />
           </div>
-          <div className="text-[11px] font-extrabold tracking-[0.14em] text-[#557468] uppercase mb-4">
+          <div className="text-[10px] font-extrabold tracking-widest text-[#71858a] uppercase mb-4">
             BUKTI DONASI POHON
           </div>
 
           <div
-            className={`mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full shadow-sm ${
+            className={`mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border ${
               isSuccess
-                ? "bg-[#7ed957] text-[#022f3a]"
+                ? "bg-[#e9f8e5] text-[#27934d] border-[#cbe9c1]"
                 : isPending
-                ? "bg-[#fbbf24] text-[#022f3a]"
-                : "bg-[#ef4444] text-white"
+                ? "bg-[#fff7e6] text-[#c57d10] border-[#f5dfa8]"
+                : "bg-[#fff0ef] text-[#b5423d] border-[#fbd4d2]"
             }`}
           >
             {isSuccess ? (
@@ -122,13 +122,8 @@ export const Step7DonasiResult: React.FC<Step7DonasiResultProps> = ({
           )}
         </div>
 
-        {/* Dashed Divider */}
-        <div className="relative px-6 py-2 bg-white">
-          <div className="border-t-2 border-dashed border-[#dce8de]" />
-        </div>
-
         {/* Detail Transaksi */}
-        <div className="px-6 py-4 bg-white">
+        <div className="px-6 py-5 bg-white">
           <h3 className="text-[11.5px] font-extrabold tracking-[0.09em] text-[#53716a] uppercase mb-3">
             Detail Transaksi
           </h3>
@@ -149,7 +144,7 @@ export const Step7DonasiResult: React.FC<Step7DonasiResultProps> = ({
         </div>
 
         {/* Bottom Reference Bar */}
-        <div className="bg-[#f7fbf7] border-t border-[#e5efe5] px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[12.5px]">
+        <div className="bg-white border-t border-dashed border-[#dce8de] px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[12.5px]">
           <span className="text-[#5e777b]">{bottomText}</span>
           <b className="font-bold text-[#022f3a] tracking-wide">
             {donation.referenceCode}

@@ -1096,7 +1096,7 @@ export const QrisRecommendationModal: React.FC<QrisRecommendationModalProps> = (
           {/* STEP 4: RECEIPT */}
           {step === "result" && receipt && (
             <div className="space-y-4">
-              <div className="p-5 rounded-2xl bg-gradient-to-b from-[#f2faf0] to-white border border-[#dce8de] text-center space-y-3">
+              <div className="p-5 rounded-2xl bg-white border border-[#dce8de] text-center space-y-3">
                 <div className="w-14 h-14 rounded-full bg-[#e1f5d8] text-[#009339] mx-auto flex items-center justify-center">
                   <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                     <polyline points="20 6 9 17 4 12" />

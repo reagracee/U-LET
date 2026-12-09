@@ -148,16 +148,24 @@ export async function ensureUserWalletsAndDemoConnections(user: {
     }
   }
 
-  const dbConnections = await prisma.userEwalletConnection.findMany({
-    where: {
-      userId: user.id,
-      status_koneksi: "CONNECTED",
-    },
-    include: { provider: true },
-    orderBy: { waktu_terhubung: "asc" },
-  });
+  const [dbConnections, settingsHub] = await Promise.all([
+    prisma.userEwalletConnection.findMany({
+      where: {
+        userId: user.id,
+        status_koneksi: "CONNECTED",
+      },
+      include: { provider: true },
+      orderBy: { waktu_terhubung: "asc" },
+    }),
+    prisma.userSettingsNavigationHub.findUnique({
+      where: { userId: user.id },
+      include: {
+        priorities: { orderBy: { urutan_prioritas: "asc" } },
+      },
+    }),
+  ]);
 
-  const connections: UnifiedExternalConnection[] = dbConnections.map((conn) => {
+  const rawConnections: UnifiedExternalConnection[] = dbConnections.map((conn) => {
     const codeUpper = conn.provider.kode_provider.toUpperCase();
     const normalizedId =
       codeUpper === "SHOPEEPAY" ? "shopee" : conn.provider.kode_provider.toLowerCase();
@@ -180,6 +188,23 @@ export async function ensureUserWalletsAndDemoConnections(user: {
       syncedAt: conn.waktu_sinkronisasi_terakhir.toISOString(),
       connectedAt: conn.waktu_terhubung.toISOString(),
     };
+  });
+
+  const savedOrderMap = new Map<string, number>();
+  if (settingsHub?.priorities?.length) {
+    settingsHub.priorities.forEach((p, idx) => {
+      savedOrderMap.set(p.source_id.toLowerCase(), idx);
+    });
+  }
+
+  const connections = [...rawConnections].sort((a, b) => {
+    const aRank = savedOrderMap.has(a.id.toLowerCase())
+      ? savedOrderMap.get(a.id.toLowerCase())!
+      : Number.MAX_SAFE_INTEGER;
+    const bRank = savedOrderMap.has(b.id.toLowerCase())
+      ? savedOrderMap.get(b.id.toLowerCase())!
+      : Number.MAX_SAFE_INTEGER;
+    return aRank - bRank;
   });
 
   return {

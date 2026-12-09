@@ -76,7 +76,7 @@ export const HeroLiquidityCard: React.FC<HeroLiquidityCardProps> = ({
 
         {/* Balance Display (AC-02, BR-01) */}
         <div className="my-3">
-          <div className="font-display font-extrabold text-3xl sm:text-4xl lg:text-[40px] tracking-tight leading-none">
+          <div className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-[40px] tracking-tight leading-none">
             {formattedSaldo}
           </div>
           <div className="text-[11px] text-[#b4d2cb] mt-2 flex items-center gap-2">
@@ -96,11 +96,11 @@ export const HeroLiquidityCard: React.FC<HeroLiquidityCardProps> = ({
 
         {/* Quick Actions Bar (AC-04, AC-05, AC-07) */}
         <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-white/10">
-          {/* Top Up Button */}
+          {/* Top Up CTA (#7ed957 pill per AC-04) */}
           <button
             type="button"
             onClick={onOpenTopUp}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#7ed957] hover:bg-[#6ecb47] text-[#022f3a] text-xs font-bold transition-all shadow-md shadow-[#7ed957]/20 active:scale-95"
+            className="px-4 py-2 rounded-xl bg-[#7ed957] hover:bg-[#72c94d] active:scale-[0.98] text-[#022f3a] font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M12 5v14M5 12h14" />
@@ -108,35 +108,32 @@ export const HeroLiquidityCard: React.FC<HeroLiquidityCardProps> = ({
             <span>Top Up</span>
           </button>
 
-          {/* Transfer Button */}
+          {/* Transfer CTA */}
           <button
             type="button"
             onClick={onOpenTransfer}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold transition-all active:scale-95"
+            className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/20 text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="m22 2-7 20-4-9-9-4Z" />
-              <path d="M22 2 11 13" />
+              <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
             </svg>
             <span>Transfer</span>
           </button>
 
-          {/* Akun Tertaut Quick Card Button */}
+          {/* Akun Tertaut CTA (AC-07) */}
           <button
             type="button"
             onClick={onOpenVault}
-            className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all sm:ml-auto"
+            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.98] border border-white/15 text-[#e8f4eb] font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer sm:ml-auto"
           >
-            <svg className="w-4 h-4 text-[#7ed957] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg className="w-4 h-4 text-[#7ed957]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect height="15" rx="2" width="18" x="3" y="5" />
               <path d="M3 8h18M16 14h2M7 5V3h10v2" />
             </svg>
-            <div>
-              <b className="block text-xs font-bold leading-tight">Akun Tertaut</b>
-              <small className="block text-[9px] text-[#c4ddd4]">
-                {activeCount} akun aktif · kelola &amp; pantau
-              </small>
-            </div>
+            <span>Akun Tertaut</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-bold text-white">
+              {activeCount}
+            </span>
           </button>
         </div>
       </div>

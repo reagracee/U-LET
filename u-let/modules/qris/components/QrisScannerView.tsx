@@ -413,6 +413,8 @@ export function QrisScannerView({ onScanComplete }: QrisScannerViewProps) {
       city: "Jakarta",
       billAmount: 50000,
       hasEmbeddedAmount: true,
+      rawPayload:
+        "00020101021126570016ID.CO.GOPAY.WWW0215ID10200311822110303UME5204581453033605405500005802ID5915Kedai Kopi Pagi6007Jakarta6304A1B2",
       metodePemindaian: "DEMO_SCAN",
     });
   };

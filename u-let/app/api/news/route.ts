@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
     }
 
     const q = searchParams.get("q") || undefined;
-    const data = await NewsService.getArticlesData(q);
+    const userId = searchParams.get("userId") || undefined;
+    const data = await NewsService.getArticlesData(q, userId);
     return NextResponse.json({ success: true, data });
   } catch (error: unknown) {
     unstable_rethrow(error);

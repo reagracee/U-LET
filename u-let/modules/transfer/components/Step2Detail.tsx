@@ -48,6 +48,7 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
   const [uletLookupState, setUletLookupState] = useState<{
     status: "idle" | "checking" | "found" | "error";
     name?: string;
+    photoUrl?: string | null;
     message?: string;
   }>({ status: "idle" });
 
@@ -95,7 +96,11 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
 
         const verifiedName = String(json.data.recipientName);
         setFormData((prev) => ({ ...prev, recipientName: verifiedName }));
-        setUletLookupState({ status: "found", name: verifiedName });
+        setUletLookupState({
+          status: "found",
+          name: verifiedName,
+          photoUrl: json.data.recipientPhotoUrl || null,
+        });
       } catch {
         if (!cancelled) {
           setUletLookupState({
@@ -289,14 +294,32 @@ export const Step2Detail: React.FC<Step2DetailProps> = ({
           )}
 
           {isTargetUlet && uletLookupState.status === "found" && uletLookupState.name && (
-            <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-[#eefaf0] border border-[#b9e6c1] flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-wide text-[#009339]">
-                  Akun U-LET Terdaftar
+            <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-[#eefaf0] border border-[#b9e6c1] flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-lg bg-[#d9f3df] text-[#165b33] font-extrabold text-xs grid place-items-center shrink-0 overflow-hidden">
+                  {uletLookupState.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={uletLookupState.photoUrl}
+                      alt={uletLookupState.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    uletLookupState.name
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((n) => n[0]?.toUpperCase() || "")
+                      .join("") || "U"
+                  )}
                 </span>
-                <b className="block text-xs font-extrabold text-[#022f3a] truncate">
-                  {uletLookupState.name}
-                </b>
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-[#009339]">
+                    Akun U-LET Terdaftar
+                  </span>
+                  <b className="block text-xs font-extrabold text-[#022f3a] truncate">
+                    {uletLookupState.name}
+                  </b>
+                </div>
               </div>
               <span className="shrink-0 rounded-full bg-[#7ed957]/25 px-2.5 py-0.5 text-[10px] font-extrabold text-[#165b33]">
                 Terverifikasi

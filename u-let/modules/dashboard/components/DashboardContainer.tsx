@@ -12,6 +12,7 @@ import SubscriptionCalendarWidget from "./SubscriptionCalendarWidget";
 import NewsInsightSection from "./NewsInsightSection";
 import QrisFab from "./QrisFab";
 import DashboardModals from "./DashboardModals";
+import { readClientSession, syncClientSession } from "@/lib/client-session";
 import { DashboardData, DashboardModalType } from "../types";
 import { TransferContainer } from "@/modules/transfer/components/TransferContainer";
 import { TopupContainer } from "@/modules/top up/components/TopupContainer";
@@ -34,8 +35,8 @@ export const DashboardContainer: React.FC = () => {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Ambil tanggal hari ini dalam bahasa Indonesia (WF 5: Keterangan Hari sejajar Welcome Greeting)
-  const [formattedDate, setFormattedDate] = useState<string>("Senin, 16 November 2026");
+  // Ambil tanggal hari ini dalam bahasa Indonesia (tanpa default tanggal demo statis)
+  const [formattedDate, setFormattedDate] = useState<string>("");
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -44,43 +45,29 @@ export const DashboardContainer: React.FC = () => {
     }, 3500);
   };
 
-  // Muat data dashboard dari API
+  // Muat data dashboard dari API sesuai akun login aktif
   const fetchDashboardData = async () => {
     try {
-      let savedUser = null;
-      if (typeof window !== "undefined") {
-        const raw = localStorage.getItem("u_let_user");
-        if (raw) savedUser = JSON.parse(raw);
-      }
-
-      const query = savedUser?.id ? `?userId=${savedUser.id}` : "";
+      const session = readClientSession();
+      const query = session.userId
+        ? `?userId=${encodeURIComponent(session.userId)}`
+        : "";
       const res = await fetch(`/api/dashboard${query}`);
       if (res.ok) {
         const json = await res.json();
         if (json.data) {
           setData(json.data);
 
-          // Sinkronkan kembali session user di localStorage dengan data termutakhir
-          if (typeof window !== "undefined") {
-            const current = localStorage.getItem("u_let_user");
-            const parsed = current ? JSON.parse(current) : {};
-            localStorage.setItem(
-              "u_let_user",
-              JSON.stringify({
-                ...parsed,
-                id: json.data.user.id,
-                nama: json.data.user.nama,
-                email: json.data.user.email,
-                nomor_hp: json.data.user.nomorHp,
-                status_kyc: json.data.user.statusKyc,
-                limit_transaksi: json.data.user.limitTransaksi,
-                urlFotoProfil: json.data.user.urlFotoProfil ?? parsed.urlFotoProfil,
-              })
-            );
-            if (json.data.user.urlFotoProfil) {
-              localStorage.setItem("u_let_avatar", json.data.user.urlFotoProfil);
-            }
-          }
+          // Sinkronkan kembali session user di localStorage dengan data akun termutakhir
+          syncClientSession({
+            id: json.data.user.id,
+            nama: json.data.user.nama,
+            email: json.data.user.email,
+            nomorHp: json.data.user.nomorHp,
+            statusKyc: json.data.user.statusKyc,
+            limitTransaksi: json.data.user.limitTransaksi,
+            urlFotoProfil: json.data.user.urlFotoProfil ?? session.urlFotoProfil,
+          });
         }
       }
     } catch (err) {
@@ -94,6 +81,7 @@ export const DashboardContainer: React.FC = () => {
     const timer = setTimeout(() => {
       const today = new Date();
       const options: Intl.DateTimeFormatOptions = {
+        timeZone: "Asia/Jakarta",
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -286,22 +274,24 @@ export const DashboardContainer: React.FC = () => {
               <span className="text-[10px] tracking-[0.16em] uppercase font-extrabold text-[#009339] block mb-1">
                 YOUR MONEY OVERVIEW
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#022f3a] font-display leading-tight">
+              <h1 className="text-2xl sm:text-[29px] font-extrabold text-[#022f3a] font-heading leading-tight">
                 Halo, {firstName} <span className="text-[#84d75e]">✳</span>
               </h1>
-              <p className="text-xs text-[#71858a] mt-0.5">
+              <p className="text-xs text-[#778c8c] mt-0.5">
                 Semua sumber dana, satu tampilan yang lebih mudah dikendalikan.
               </p>
             </div>
 
-            {/* Keterangan Hari Sejajar Welcome Greeting (WF 5) */}
-            <div className="flex items-center gap-2 py-2 px-3.5 rounded-xl bg-white border border-[#dce8de] text-xs font-bold text-[#567075] shadow-xs self-start sm:self-auto">
-              <svg className="w-4 h-4 text-[#009339]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect height="17" rx="2" width="18" x="3" y="4" />
-                <path d="M16 2v4M8 2v4M3 10h18" />
-              </svg>
-              <span>{formattedDate}</span>
-            </div>
+            {/* Keterangan Hari Sejajar Welcome Greeting (MU 5 .dash-date) */}
+            {formattedDate && (
+              <div className="flex items-center gap-2 py-2 px-3 rounded-[11px] bg-white border border-[#dce8de] text-[10.5px] font-bold text-[#6b8487] shadow-xs self-start sm:self-auto">
+                <svg className="w-4 h-4 text-[#009339]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect height="17" rx="2" width="18" x="3" y="4" />
+                  <path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+                <span>{formattedDate}</span>
+              </div>
+            )}
           </div>
 
           {/* Section 1: Saldo & Akses Cepat (WF 5, AC-02, AC-03, AC-04, AC-05) */}

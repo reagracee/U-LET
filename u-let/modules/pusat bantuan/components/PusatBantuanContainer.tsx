@@ -1,9 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bell, ChevronDown, Loader2 } from "lucide-react";
-import { readClientSession } from "@/lib/client-session";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { NotificationCenterBell } from "@/components/notifications/NotificationCenterBell";
+import {
+  getInitials,
+  readClientSession,
+  useClientSession,
+} from "@/lib/client-session";
 import { DashboardSidebar } from "@/modules/dashboard/components/DashboardSidebar";
 import { SupportCategoryOption } from "../types";
 import { HelpReportFormCard } from "./HelpReportFormCard";
@@ -13,6 +19,7 @@ import { ReportConfirmationModal } from "./ReportConfirmationModal";
 
 export const PusatBantuanContainer: React.FC = () => {
   const router = useRouter();
+  const clientSession = useClientSession();
 
   const [userId, setUserId] = useState<string>("user-demo-id");
   const [userInfo, setUserInfo] = useState({
@@ -55,13 +62,14 @@ export const PusatBantuanContainer: React.FC = () => {
     return () => clearTimeout(timer);
   }, [fetchHelpCenter]);
 
-  const initials = useMemo(() => {
-    const parts = (userInfo.fullName || "U")
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2);
-    return parts.map((p) => p[0]?.toUpperCase() || "").join("") || "U";
-  }, [userInfo.fullName]);
+  const displayName =
+    clientSession?.nama || userInfo.fullName || "User U-LET";
+  const avatarUrl = clientSession?.urlFotoProfil || null;
+  const isVerified = clientSession
+    ? Boolean(clientSession.statusKyc)
+    : userInfo.statusKyc;
+  const resolvedUserId = userInfo.id || clientSession?.userId || userId;
+  const initials = useMemo(() => getInitials(displayName), [displayName]);
 
   const handleSubmitValidReport = async (payload: {
     categoryCode: string;
@@ -93,70 +101,68 @@ export const PusatBantuanContainer: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#f4f7f5] text-[#022f3a] flex">
       {/* Sidebar Workspace */}
-      <DashboardSidebar
-        activeView="help-center"
-        setActiveView={(view) => {
-          if (view === "dashboard") router.push("/dashboard");
-          else if (view === "accounts") router.push("/akun-tertaut");
-          else if (view === "budget") router.push("/smart-budgeting");
-          else if (view === "transactions") router.push("/riwayat-transaksi");
-          else if (view === "news") router.push("/news-insight");
-          else if (view === "faq") router.push("/faq");
-          else if (view === "settings") router.push("/pengaturan");
-          else if (view === "profile") router.push("/profil");
-        }}
-        onOpenVault={() => router.push("/akun-tertaut")}
-      />
+      <DashboardSidebar activeView="help-center" />
 
       {/* Main Column */}
       <div className="md:ml-[238px] flex-1 min-w-0 flex flex-col">
         {/* Stay-at-top Header */}
-        <header className="sticky top-0 z-30 h-[64px] bg-white/95 backdrop-blur-sm border-b border-[#e5ede6] px-4 sm:px-7 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-20 w-full bg-[#f8fbf6]/90 backdrop-blur-md border-b border-[#022f3a]/10 px-6 sm:px-9 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => router.push("/dashboard")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#dce8de] bg-[#f7fbf7] hover:bg-[#ebf8e6] hover:border-[#7ed957] px-3 py-1.5 text-[12.5px] font-bold text-[#022f3a] transition-all cursor-pointer"
+            <Link
+              href="/dashboard"
+              className="border border-[#d8e5da] bg-white hover:border-[#93cb83] hover:bg-[#f7fcf3] rounded-xl text-[#41636a] hover:text-[#022f3a] py-2 px-3 text-xs font-bold inline-flex items-center gap-2 transition-all shadow-xs"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#009339]" />
               <span>Dashboard</span>
-            </button>
+            </Link>
 
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[12.5px] text-[#6a8185] truncate">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#6a8185] truncate">
               <b className="font-bold text-[#022f3a]">Pusat Bantuan</b>
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => router.push("/dashboard")}
-              aria-label="Notifikasi"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#dce8de] bg-white text-[#022f3a] hover:bg-[#f2f7f3] cursor-pointer"
-            >
-              <Bell className="w-4 h-4" />
-            </button>
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+            <NotificationCenterBell
+              userId={resolvedUserId}
+              buttonClassName="relative w-10 h-10 rounded-xl bg-white border border-[#dce8de] text-[#42616a] hover:border-[#80c98d] hover:text-[#022f3a] grid place-items-center transition-all shadow-xs cursor-pointer"
+            />
 
-            <button
-              type="button"
-              onClick={() => router.push("/profil")}
-              className="inline-flex items-center gap-2.5 rounded-full border border-[#dce8de] bg-white hover:bg-[#f7fbf7] pl-1.5 pr-3 py-1 transition-colors cursor-pointer"
+            <Link
+              href="/profil"
+              title="Buka Profil Saya & Pengaturan Akun"
+              className="border border-[#dce8dc] bg-white/90 hover:bg-white hover:border-[#80c98d] rounded-2xl p-1.5 pr-3 sm:pr-4 flex items-center gap-2.5 text-left transition-all shadow-xs"
             >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#022f3a] text-[#7ed957] text-[11px] font-extrabold">
-                {initials}
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#67c18d] to-[#c4eea9] text-[#1d583e] font-black text-xs grid place-items-center shrink-0 overflow-hidden shadow-xs">
+                {avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </span>
-              <span className="hidden sm:block text-left">
-                <b className="block text-[12px] font-bold text-[#022f3a] leading-tight">
-                  {userInfo.fullName}
+              <span className="hidden sm:block min-w-0 text-left">
+                <b className="block text-xs font-bold text-[#022f3a] truncate max-w-[150px]">
+                  {displayName}
                 </b>
-                <small className="block text-[10px] text-[#5e777b] leading-tight">
-                  {userInfo.statusKyc
-                    ? "Akun terverifikasi"
-                    : "Belum verifikasi"}
+                <small className="block text-[10px] text-[#819294] mt-0.5">
+                  {isVerified ? (
+                    <span className="text-[#009339] font-bold flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#009339]" />
+                      Akun terverifikasi
+                    </span>
+                  ) : (
+                    <span className="text-[#c08608] font-bold flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#f5c85b]" />
+                      Akun belum terverifikasi
+                    </span>
+                  )}
                 </small>
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#6a8185]" />
-            </button>
+            </Link>
           </div>
         </header>
 

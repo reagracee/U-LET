@@ -97,7 +97,10 @@ export class NewsService {
     return user;
   }
 
-  static async getArticlesData(query?: string): Promise<NewsBootstrapData> {
+  static async getArticlesData(
+    query?: string,
+    userId?: string
+  ): Promise<NewsBootstrapData> {
     await ensureNewsCatalogSeeded();
     const parsedQuery = getNewsQuerySchema.parse({ q: query });
     const search = parsedQuery.q?.toLowerCase() || "";
@@ -128,10 +131,70 @@ export class NewsService {
         })
       : serialized;
 
+    // Personalisasi urutan preview Dashboard berdasarkan aktivitas & status akun login
+    let personalizedPool = serialized.filter((i) => i.showInDashboard);
+    if (userId && userId !== "user-demo-id" && userId !== "demo-user-id") {
+      const targetUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          status_kyc: true,
+        },
+      });
+
+      if (targetUser) {
+        const [
+          connectedWalletsCount,
+          activeBudgetsCount,
+          activeSubsCount,
+          readLogs,
+        ] = await Promise.all([
+          prisma.userEwalletConnection.count({
+            where: { userId: targetUser.id, status_koneksi: "CONNECTED" },
+          }),
+          prisma.userBudget.count({
+            where: { userId: targetUser.id, status_aktif: true },
+          }),
+          prisma.userSubscription.count({
+            where: { userId: targetUser.id, status_langganan: "ACTIVE" },
+          }),
+          prisma.userArticleReadLog.findMany({
+            where: { userId: targetUser.id },
+            select: { articleId: true },
+          }),
+        ]);
+        const readSet = new Set(readLogs.map((l) => l.articleId));
+
+        // Pilih dari seluruh artikel PUBLISHED, utamakan yang relevan ke status akun & belum dibaca
+        const candidates = [...serialized].sort((a, b) => {
+          const scoreArticle = (art: NewsArticleItem) => {
+            let score = art.showInDashboard ? 10 : 0;
+            if (!readSet.has(art.id)) score += 6;
+            if (activeBudgetsCount === 0 && art.categoryKey === "SMART_HABIT") {
+              score += 5;
+            }
+            if (activeSubsCount > 0 && art.kodeArtikel.includes("feat-3")) {
+              score += 5;
+            }
+            if (connectedWalletsCount > 1 && art.categoryKey === "FINANCIAL_INSIGHT") {
+              score += 4;
+            }
+            if (!targetUser.status_kyc && art.categoryKey === "SECURITY_NOTES") {
+              score += 4;
+            }
+            return score;
+          };
+          return scoreArticle(b) - scoreArticle(a) || a.sortOrder - b.sortOrder;
+        });
+
+        personalizedPool = candidates.slice(0, 3);
+      }
+    }
+
     return {
       trending: serialized.filter((i) => i.sectionType === "TRENDING_NOW"),
       featured: serialized.filter((i) => i.sectionType === "FEATURED_ARTICLE"),
-      dashboardPreview: serialized.filter((i) => i.showInDashboard),
+      dashboardPreview: personalizedPool,
       allArticles: filtered,
     };
   }

@@ -211,13 +211,22 @@ export const SplitBillDetailView: React.FC<SplitBillDetailViewProps> = ({
                 className="flex items-center gap-3 p-3 rounded-2xl border border-[#e0ebe3] bg-white"
               >
                 <span
-                  className={`w-10 h-10 rounded-xl font-heading font-extrabold text-xs grid place-items-center shrink-0 ${
+                  className={`w-10 h-10 rounded-xl font-heading font-extrabold text-xs grid place-items-center shrink-0 overflow-hidden ${
                     isSelf
                       ? "bg-[#eef8e8] text-[#2c8242]"
                       : "bg-[#eaf4f5] text-[#317785]"
                   }`}
                 >
-                  {getInitials(m.name)}
+                  {m.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={m.avatarUrl}
+                      alt={m.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    getInitials(m.name)
+                  )}
                 </span>
 
                 <div className="flex-1 min-w-0">

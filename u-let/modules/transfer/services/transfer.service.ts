@@ -142,6 +142,10 @@ export class TransferService {
           { nomor_hp: `0${coreDigits}` },
         ],
       },
+      include: {
+        userProfile: { select: { url_foto_profil: true } },
+        settingsNavigationHub: { select: { privasi_foto_profil: true } },
+      },
     });
   }
 
@@ -175,6 +179,9 @@ export class TransferService {
       return {
         success: true,
         recipientName: found.nama,
+        recipientPhotoUrl: found.settingsNavigationHub?.privasi_foto_profil
+          ? found.userProfile?.url_foto_profil || null
+          : null,
         targetNumber,
       };
     }

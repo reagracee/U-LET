@@ -53,18 +53,17 @@ export function QrisPaymentModal({
   const [transactionResult, setTransactionResult] =
     useState<QrisTransactionResult | null>(null);
 
-  // Reset setiap kali modal dibuka untuk merchant baru
+  // Selalu masuk ke Step 0 (Masukkan Nominal) setelah scan QRIS
   useEffect(() => {
     if (isOpen && merchant) {
-      const needsAmountInput =
-        merchant.hasEmbeddedAmount === false || merchant.billAmount <= 0;
+      const initialBill = merchant.billAmount > 0 ? merchant.billAmount : 0;
       const timer = setTimeout(() => {
-        setStep(needsAmountInput ? 0 : 1);
-        setCustomBillAmount(needsAmountInput ? 0 : merchant.billAmount);
+        setStep(0);
+        setCustomBillAmount(initialBill);
         setModeAlokasi("SMART_AUTO_SPLIT");
         setAllocations([]);
         setTotalDiskon(0);
-        setTotalBayarAkhir(needsAmountInput ? 0 : merchant.billAmount);
+        setTotalBayarAkhir(initialBill);
         setKategoriTransaksi("");
         setTransactionResult(null);
         setIsLoading(false);
@@ -75,8 +74,6 @@ export function QrisPaymentModal({
 
   if (!isOpen || !merchant) return null;
 
-  const needsAmountStep =
-    merchant.hasEmbeddedAmount === false || merchant.billAmount <= 0;
   const effectiveBillAmount =
     customBillAmount > 0 ? customBillAmount : merchant.billAmount;
   const effectiveMerchant: QrisMerchantPayload = {
@@ -156,7 +153,7 @@ export function QrisPaymentModal({
         {/* MODAL HEAD (68px persis MU 8_QRIS.html) */}
         <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-[#e5eee7] px-5 sm:px-6">
           <div className="w-9">
-            {(step === 2 || step === 3 || (step === 1 && needsAmountStep)) && (
+            {(step === 1 || step === 2 || step === 3) && (
               <button
                 type="button"
                 onClick={() =>
@@ -170,7 +167,7 @@ export function QrisPaymentModal({
           </div>
 
           <h2 className="font-heading text-lg font-extrabold text-[#022f3a]">
-            {step === 0 ? "Nominal Pembayaran QRIS" : "Pembayaran QRIS"}
+            {step === 0 ? "Masukkan Nominal" : "Pembayaran QRIS"}
           </h2>
 
           <button

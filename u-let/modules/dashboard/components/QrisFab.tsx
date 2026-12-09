@@ -26,9 +26,9 @@ export const QrisFab: React.FC<QrisFabProps> = ({ onScanClick }) => {
         </svg>
       </button>
 
-      {/* QRIS Pill Label */}
-      <div className="fixed right-24 sm:right-28 bottom-10 z-30 hidden sm:flex items-center px-3 py-1.5 rounded-xl bg-[#063c43] text-[#d8ffbd] text-[10px] font-black tracking-widest uppercase shadow-lg shadow-[#022f3a]/25 border border-white/10 pointer-events-none">
-        SCAN QRIS
+      {/* QRIS Pill Label (persis MU 5: dark pill 'Scan QRIS') */}
+      <div className="fixed right-24 sm:right-[104px] bottom-10 z-30 hidden sm:flex items-center px-3 py-2 rounded-[10px] bg-[#063c43] text-white text-[10px] font-extrabold shadow-lg shadow-[#022f3a]/25 pointer-events-none">
+        Scan QRIS
       </div>
     </>
   );

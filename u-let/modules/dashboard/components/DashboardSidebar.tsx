@@ -2,14 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 
 interface DashboardSidebarProps {
   activeView: string;
-  setActiveView: (view: string) => void;
-  onOpenVault: () => void;
+  setActiveView?: (view: string) => void;
+  onOpenVault?: () => void;
   subscriptionCount?: number;
 }
 
@@ -19,7 +18,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onOpenVault,
   subscriptionCount,
 }) => {
-  const router = useRouter();
   const [fetchedCount, setFetchedCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -52,28 +50,29 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         }}
       />
 
-      {/* Brand Logo Lockup at Top Left - Mengarah ke Landing Page */}
-      <div className="relative z-10 px-1 mb-6">
+      {/* Brand Logo Lockup at Top Left - Mengarah ke Landing Page (sesuai MU 5: height 60px, logo max-height 42px) */}
+      <div className="relative z-10 px-2 mb-7">
         <Link
           href="/"
           title="Kembali ke Beranda U-LET"
-          className="bg-white rounded-xl py-2 px-3 flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.08)] hover:opacity-95 transition-opacity"
+          className="bg-white rounded-xl h-[60px] px-[10px] py-[8px] flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.08)] hover:opacity-95 transition-opacity"
         >
-          <BrandLogo variant="default" priority className="w-full h-auto max-h-[38px] object-contain" />
+          <BrandLogo
+            variant="default"
+            width={185}
+            height={74}
+            priority
+            className="w-full h-full flex items-center justify-center"
+            imgClassName="w-full h-auto !max-h-[42px] object-contain"
+          />
         </Link>
       </div>
 
       {/* Nav Group */}
       <nav className="relative z-10 flex flex-col gap-1">
-        <button
-          type="button"
-          onClick={() => {
-            if (activeView === "dashboard") {
-              setActiveView("dashboard");
-            } else {
-              router.push("/dashboard");
-            }
-          }}
+        <Link
+          href="/dashboard"
+          onClick={() => setActiveView?.("dashboard")}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${activeView === "dashboard"
             ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
             : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
@@ -83,75 +82,76 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1Z" />
           </svg>
           <span>Dashboard</span>
-        </button>
+        </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (activeView === "akun-tertaut") {
-              onOpenVault();
-            } else {
-              router.push("/akun-tertaut");
-            }
-          }}
-          className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${activeView === "akun-tertaut"
-            ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
-            : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
-            }`}
-        >
-          <svg className={`w-4 h-4 ${activeView === "akun-tertaut" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect height="15" rx="2" width="18" x="3" y="5" />
-            <path d="M3 8h18M16 14h2M7 5V3h10v2" />
-          </svg>
-          <span>Akun Tertaut</span>
-        </button>
+        {activeView === "akun-tertaut" && onOpenVault ? (
+          <button
+            type="button"
+            onClick={onOpenVault}
+            className="w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-bold transition-all bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957]"
+          >
+            <svg className="w-4 h-4 text-[#7ed957]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect height="15" rx="2" width="18" x="3" y="5" />
+              <path d="M3 8h18M16 14h2M7 5V3h10v2" />
+            </svg>
+            <span>Akun Tertaut</span>
+          </button>
+        ) : (
+          <Link
+            href="/akun-tertaut"
+            className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${activeView === "akun-tertaut"
+              ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
+              : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
+              }`}
+          >
+            <svg className={`w-4 h-4 ${activeView === "akun-tertaut" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect height="15" rx="2" width="18" x="3" y="5" />
+              <path d="M3 8h18M16 14h2M7 5V3h10v2" />
+            </svg>
+            <span>Akun Tertaut</span>
+          </Link>
+        )}
 
-        <button
-          type="button"
-          onClick={() => {
-            router.push("/smart-budgeting");
-          }}
+        <Link
+          href="/smart-budgeting"
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "budget"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
               : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
           }`}
         >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className={`w-4 h-4 ${activeView === "budget" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 3v9h9A9 9 0 1 1 12 3Z" />
             <path d="M16 3.5A9 9 0 0 1 20.5 8H16Z" />
           </svg>
           <span>Smart Budgeting</span>
-        </button>
+        </Link>
 
         <Link
           href="/riwayat-transaksi"
-          onClick={() => setActiveView("transactions")}
+          onClick={() => setActiveView?.("transactions")}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "transactions"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
               : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
           }`}
         >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className={`w-4 h-4 ${activeView === "transactions" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5M12 7v5l3 2" />
           </svg>
           <span>Riwayat Transaksi</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            router.push("/subscription-reminder");
-          }}
+        <Link
+          href="/subscription-reminder"
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "subscriptions"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
               : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
           }`}
         >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className={`w-4 h-4 ${activeView === "subscriptions" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect height="17" rx="2" width="18" x="3" y="4" />
             <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
@@ -161,15 +161,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               {effectiveSubCount}
             </span>
           )}
-        </button>
+        </Link>
 
         <Link
           href="/news-insight"
-          onClick={() => {
-            if (activeView === "news") {
-              setActiveView("news");
-            }
-          }}
+          onClick={() => setActiveView?.("news")}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "news"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
@@ -183,15 +179,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           <span>News &amp; Insight</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (activeView === "faq") {
-              setActiveView("faq");
-            } else {
-              router.push("/faq");
-            }
-          }}
+        <Link
+          href="/faq"
+          onClick={() => setActiveView?.("faq")}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "faq"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
@@ -203,7 +193,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1.1 1-1.9 1.2-1.9 2.8M12 17h.01" />
           </svg>
           <span>FAQ</span>
-        </button>
+        </Link>
       </nav>
 
       {/* Bottom Part */}
@@ -214,19 +204,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           <p className="text-[10px] text-[#a9c7bf] leading-relaxed mb-2.5">
             Temukan jawaban dan panduan penggunaan U-LET.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (activeView === "help-center") {
-                // already on pusat bantuan
-              } else {
-                router.push("/pusat-bantuan");
-              }
-            }}
-            className="w-full text-center bg-[#7ed957]/15 hover:bg-[#7ed957]/25 text-[#cbf6b2] text-[10px] font-bold py-1.5 px-2.5 rounded-lg transition-colors cursor-pointer"
+          <Link
+            href="/pusat-bantuan"
+            className="block w-full text-center bg-[#7ed957]/15 hover:bg-[#7ed957]/25 text-[#cbf6b2] text-[10px] font-bold py-1.5 px-2.5 rounded-lg transition-colors cursor-pointer"
           >
             Buka pusat bantuan ↗
-          </button>
+          </Link>
         </div>
 
         <div className="text-[9px] tracking-[0.15em] uppercase text-[#7eb8ab] font-extrabold px-3 mb-1.5">
@@ -235,7 +218,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
         <Link
           href="/pengaturan"
-          className={`w-full py-2 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
+          className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "settings"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
               : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
@@ -246,38 +229,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <path d="M19.4 13.6a7.7 7.7 0 0 0 0-3.2l1.7-1.3-1.8-3.1-2 .8a7.8 7.8 0 0 0-2.8-1.6L14.2 3h-4.4l-.3 2.2a7.8 7.8 0 0 0-2.8 1.6l-2-.8-1.8 3.1 1.7 1.3a7.7 7.7 0 0 0 0 3.2l-1.7 1.3 1.8 3.1 2-.8a7.8 7.8 0 0 0 2.8 1.6l.3 2.2h4.4l.3-2.2a7.8 7.8 0 0 0 2.8-1.6l2 .8 1.8-3.1-1.7-1.3Z" />
           </svg>
           <span>Pengaturan</span>
-        </Link>
-
-        <Link
-          href="/pusat-bantuan"
-          className={`w-full py-2 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
-            activeView === "help-center"
-              ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
-              : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
-          }`}
-        >
-          <svg className={`w-4 h-4 ${activeView === "help-center" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M3 13v-2a9 9 0 0 1 18 0v2" />
-            <rect height="7" rx="2" width="5" x="2" y="13" />
-            <rect height="7" rx="2" width="5" x="17" y="13" />
-            <path d="M17 20a5 5 0 0 1-5 3h-1" />
-          </svg>
-          <span>Pusat Bantuan</span>
-        </Link>
-
-        <Link
-          href="/profil"
-          className={`w-full py-2 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
-            activeView === "profile"
-              ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
-              : "text-[#c2d8d2] hover:bg-white/10 hover:text-white"
-          }`}
-        >
-          <svg className={`w-4 h-4 ${activeView === "profile" ? "text-[#7ed957]" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-          <span>Profil</span>
         </Link>
       </div>
     </aside>

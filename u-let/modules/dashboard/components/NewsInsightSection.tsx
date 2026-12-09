@@ -11,84 +11,17 @@ interface NewsInsightSectionProps {
   onViewAll: () => void;
 }
 
-const FALLBACK_PREVIEWS: NewsArticleItem[] = [
-  {
-    id: "dash-1",
-    kodeArtikel: "dash-1",
-    sectionType: "DASHBOARD_PREVIEW",
-    categoryKey: "FINANCIAL_INSIGHT",
-    categoryLabel: "U-LET INSIGHT · FEATURED",
-    contentType: "Money management",
-    readTimeMinutes: 4,
-    readTimeLabel: "4 menit baca",
-    title:
-      "Saldo tersebar di banyak aplikasi? Kenali cara melihat likuiditas secara utuh.",
-    summary:
-      "Agregasi saldo dari dompet utama dan berbagai e-wallet membantu memetakan kemampuan bayar sebelum bertransaksi.",
-    fullBody: "",
-    paragraphs: [
-      "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vitae lorem at neque posuere facilisis. Suspendisse potenti.",
-    ],
-    showInDashboard: true,
-    sortOrder: 1,
-    authorName: "Admin U-LET",
-    authorInitials: "AU",
-    authorOrg: "Tim Editorial U-LET",
-    publishedAt: "2026-12-05T00:00:00.000Z",
-  },
-  {
-    id: "dash-2",
-    kodeArtikel: "dash-2",
-    sectionType: "DASHBOARD_PREVIEW",
-    categoryKey: "SMART_HABIT",
-    categoryLabel: "SMART HABIT",
-    contentType: "Financial wellness",
-    readTimeMinutes: 3,
-    readTimeLabel: "3 menit",
-    title: "Merancang anggaran bulanan yang realistis",
-    summary:
-      "Pisahkan pos kebutuhan wajib, hiburan, dan tabungan agar alokasi pengeluaran bulanan lebih mudah dikendalikan.",
-    fullBody: "",
-    paragraphs: [
-      "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Maecenas a mi at odio tincidunt ultricies.",
-    ],
-    showInDashboard: true,
-    sortOrder: 2,
-    authorName: "Developer U-LET",
-    authorInitials: "DU",
-    authorOrg: "Tim Editorial U-LET",
-    publishedAt: "2026-12-05T00:00:00.000Z",
-  },
-  {
-    id: "dash-3",
-    kodeArtikel: "dash-3",
-    sectionType: "DASHBOARD_PREVIEW",
-    categoryKey: "FINANCIAL_BASICS",
-    categoryLabel: "CASHLESS LIFE",
-    contentType: "Payment tips",
-    readTimeMinutes: 2,
-    readTimeLabel: "2 menit",
-    title: "Kenali promo sebelum memilih sumber pembayaran",
-    summary:
-      "Bandingkan potensi cashback, potongan biaya admin, dan saldo tersedia di tiap sumber dana sebelum konfirmasi bayar.",
-    fullBody: "",
-    paragraphs: [
-      "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Duis non lectus ac nisi fermentum consequat.",
-    ],
-    showInDashboard: true,
-    sortOrder: 3,
-    authorName: "Staff U-LET",
-    authorInitials: "SU",
-    authorOrg: "Tim Editorial U-LET",
-    publishedAt: "2026-12-05T00:00:00.000Z",
-  },
+const DEFAULT_COVER_BY_IDX = [
+  "linear-gradient(135deg, #0a5a54 0%, #0b7770 100%)",
+  "linear-gradient(135deg, #1b4b43 0%, #266a58 100%)",
+  "linear-gradient(135deg, #144552 0%, #1d6475 100%)",
 ];
 
 export const NewsInsightSection: React.FC<NewsInsightSectionProps> = ({
   onViewAll,
 }) => {
-  const [previews, setPreviews] =
-    useState<NewsArticleItem[]>(FALLBACK_PREVIEWS);
+  const [previews, setPreviews] = useState<NewsArticleItem[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [activeArticle, setActiveArticle] = useState<NewsArticleItem | null>(
     null
   );
@@ -99,14 +32,23 @@ export const NewsInsightSection: React.FC<NewsInsightSectionProps> = ({
 
   useEffect(() => {
     let active = true;
-    fetch("/api/news")
+    const session = readClientSession();
+    const query = session.userId
+      ? `?userId=${encodeURIComponent(session.userId)}`
+      : "";
+
+    fetch(`/api/news${query}`)
       .then((res) => res.json())
       .then((json) => {
         if (active && json.success && json.data?.dashboardPreview?.length) {
           setPreviews(json.data.dashboardPreview.slice(0, 3));
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -171,62 +113,81 @@ export const NewsInsightSection: React.FC<NewsInsightSectionProps> = ({
   const secondaryCards = previews.slice(1, 3);
 
   return (
-    <section className="my-6">
-      {/* Header (WF 5 & US-22: Pratinjau News & Insight pada Dashboard) */}
-      <div className="flex items-center justify-between mb-3.5">
+    <section className="mt-5 mb-6">
+      {/* Header matching MU 5 .news-insight-head (centered heading + 'Lihat semua →' right) */}
+      <div className="relative flex flex-col sm:items-center text-left sm:text-center mb-3.5">
         <div>
-          <h2 className="text-base font-bold text-[#022f3a] font-display">
+          <h2 className="text-lg font-extrabold text-[#022f3a] font-heading">
             News &amp; Insight
           </h2>
-          <p className="text-xs text-[#71858a]">
+          <p className="text-[11px] text-[#7d9190] mt-0.5">
             Wawasan finansial dan kabar pilihan untukmu.
           </p>
         </div>
         <button
           type="button"
           onClick={onViewAll}
-          className="text-xs font-bold text-[#009339] hover:underline cursor-pointer"
+          className="sm:absolute sm:right-0 sm:top-1 self-start text-[11px] font-extrabold text-[#009339] hover:underline cursor-pointer mt-1.5 sm:mt-0"
         >
-          Lihat Semua Artikel →
+          Lihat semua →
         </button>
       </div>
 
-      {/* News Grid (Top 1 Featured di atas, Top 2 & 3 sejajar di bawah) */}
-      <div className="space-y-3">
-        {topOne && (
-          <article
-            role="button"
-            tabIndex={0}
-            onClick={() => void openArticleModal(topOne)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                void openArticleModal(topOne);
-              }
-            }}
-            className="relative overflow-hidden rounded-2xl p-6 bg-gradient-to-r from-[#0a5a54] to-[#0b7770] text-white shadow-md group hover:shadow-lg transition-all cursor-pointer"
-          >
-            <div className="absolute right-0 top-0 w-52 h-52 rounded-full border border-white/15 pointer-events-none -mr-10 -mt-10" />
-            <div className="relative z-10 max-w-xl">
-              <span className="inline-block text-[9px] font-black tracking-widest uppercase text-[#b7ee9b] bg-white/10 px-2 py-0.5 rounded-md mb-2">
-                {topOne.categoryLabel}
-              </span>
-              <h3 className="text-lg sm:text-xl font-bold font-display leading-tight mb-2 group-hover:text-[#cbf6b2] transition-colors">
-                {topOne.title}
-              </h3>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <small className="text-xs text-[#cae2d8]">
+      {/* News Grid matching MU 5 .dash-news-grid (Feature full span top, 2 side-by-side below) */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div className="md:col-span-2 min-h-[174px] rounded-[16px] bg-[#dfeadd] animate-pulse" />
+          <div className="min-h-[135px] rounded-[16px] bg-[#dfeadd] animate-pulse" />
+          <div className="min-h-[135px] rounded-[16px] bg-[#dfeadd] animate-pulse" />
+        </div>
+      ) : previews.length === 0 ? (
+        <div className="rounded-[16px] border border-dashed border-[#d5e3d8] bg-white/70 py-8 px-4 text-center text-xs text-[#698084]">
+          Belum ada artikel yang tersedia saat ini.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {topOne && (
+            <article
+              role="button"
+              tabIndex={0}
+              onClick={() => void openArticleModal(topOne)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  void openArticleModal(topOne);
+                }
+              }}
+              className="md:col-span-2 relative min-h-[174px] rounded-[16px] overflow-hidden bg-[#174b4d] text-white flex flex-col justify-end p-4 sm:p-5 shadow-[0_8px_20px_rgba(2,47,58,0.08)] group cursor-pointer"
+            >
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-300 group-hover:scale-105"
+                style={{
+                  backgroundImage: topOne.imageUrl
+                    ? `url("${topOne.imageUrl}")`
+                    : DEFAULT_COVER_BY_IDX[0],
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(1,30,35,0.06) 0%, rgba(1,30,35,0.86) 100%)",
+                }}
+              />
+              <div className="relative z-10 max-w-[480px]">
+                <span className="block text-[9px] tracking-[0.12em] font-black uppercase text-[#b5f28e] mb-1.5">
+                  {topOne.categoryLabel}
+                </span>
+                <b className="block font-heading text-[15px] sm:text-[17px] font-extrabold leading-snug text-white group-hover:text-[#d9ffbf] transition-colors">
+                  {topOne.title}
+                </b>
+                <small className="block text-[10px] text-[#d5e4df] mt-1.5">
                   {topOne.contentType} · {topOne.readTimeLabel}
                 </small>
-                <span className="text-xs font-bold text-[#cbf6b2] group-hover:underline">
-                  Baca artikel →
-                </span>
               </div>
-            </div>
-          </article>
-        )}
+            </article>
+          )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {secondaryCards.map((item, idx) => (
             <article
               key={item.id}
@@ -239,36 +200,40 @@ export const NewsInsightSection: React.FC<NewsInsightSectionProps> = ({
                   void openArticleModal(item);
                 }
               }}
-              className="p-4 sm:p-5 rounded-2xl bg-white border border-[#e1eae1] shadow-xs hover:border-[#b9dcb0] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3"
+              className="relative min-h-[135px] rounded-[16px] overflow-hidden bg-[#174b4d] text-white flex flex-col justify-end p-4 shadow-[0_8px_20px_rgba(2,47,58,0.08)] group cursor-pointer"
             >
-              <div>
-                <span
-                  className={`inline-block text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md mb-2 ${
-                    idx === 0
-                      ? "text-[#1e783a] bg-[#e1f6d8]"
-                      : "text-[#286674] bg-[#e1eff0]"
-                  }`}
-                >
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-300 group-hover:scale-105"
+                style={{
+                  backgroundImage: item.imageUrl
+                    ? `url("${item.imageUrl}")`
+                    : DEFAULT_COVER_BY_IDX[(idx + 1) % DEFAULT_COVER_BY_IDX.length],
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(1,30,35,0.06) 0%, rgba(1,30,35,0.86) 100%)",
+                }}
+              />
+              <div className="relative z-10">
+                <span className="block text-[9px] tracking-[0.12em] font-black uppercase text-[#b5f28e] mb-1.5">
                   {item.categoryLabel}
                 </span>
-                <h4 className="text-sm font-bold text-[#022f3a] font-display leading-snug mb-1.5">
+                <b className="block font-heading text-[13.5px] font-extrabold leading-snug text-white group-hover:text-[#d9ffbf] transition-colors">
                   {item.title}
-                </h4>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <small className="text-[10px] text-[#869698]">
+                </b>
+                <small className="block text-[10px] text-[#d5e4df] mt-1.5">
                   {item.contentType} · {item.readTimeLabel}
                 </small>
-                <span className="text-[11px] font-bold text-[#009339]">
-                  Baca artikel →
-                </span>
               </div>
             </article>
           ))}
         </div>
-      </div>
+      )}
 
-      {/* Modal Detail Artikel (konteks Dashboard terjaga tanpa redirect) */}
+      {/* Modal Detail Artikel */}
       <ArticleDetailModal
         isOpen={isModalOpen}
         article={activeArticle}

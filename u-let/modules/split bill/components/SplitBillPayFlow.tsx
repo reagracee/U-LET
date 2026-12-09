@@ -335,13 +335,6 @@ export const SplitBillReceiptStep: React.FC<SplitBillReceiptStepProps> = ({
         ref={receiptCardRef}
         className="bg-white border border-[#e0ebe3] rounded-3xl p-6 shadow-md relative overflow-hidden"
       >
-        {/* Top Green Accent */}
-        <div
-          className={`absolute inset-x-0 top-0 h-1.5 ${
-            isSuccess ? "bg-[#009339]" : "bg-[#d85c54]"
-          }`}
-        />
-
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center pb-4 border-b border-[#edf2ee]">
           <div className="bg-white px-4 py-2 rounded-xl border border-[#eef3ef] shadow-2xs mb-2">

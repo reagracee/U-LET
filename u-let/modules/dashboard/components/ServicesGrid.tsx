@@ -143,40 +143,55 @@ export const ServicesGrid: React.FC<ServicesGridProps> = ({ onSelectService }) =
   ];
 
   return (
-    <section className="my-6">
-      {/* Section Header */}
-      <div className="flex items-center justify-between mb-3.5">
+    <section className="my-5">
+      {/* Section Header matching MU 5 .dash-section-head */}
+      <div className="flex items-end justify-between mb-3 gap-3">
         <div>
-          <h2 className="text-base font-bold text-[#022f3a] font-display">Layanan U-LET</h2>
-          <p className="text-xs text-[#71858a]">Pilih layanan untuk kebutuhan finansial sehari-hari.</p>
+          <h2 className="text-lg font-extrabold text-[#022f3a] font-heading">
+            Layanan U-LET
+          </h2>
+          <p className="text-[11px] text-[#7d9190] mt-0.5">
+            Pilih layanan untuk kebutuhan finansial sehari-hari.
+          </p>
         </div>
-        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-[#e1eff0] text-[#286674] tracking-wide">
-          9 LAYANAN
+        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-[#d6f4c8] text-[#176d36] border border-[#b5e6a2] tracking-wide shrink-0">
+          {services.length} LAYANAN
         </span>
       </div>
 
-      {/* Services Grid (WF 5: Multi-layanan) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2.5 sm:gap-3">
-        {services.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={item.action}
-            className="group p-3 rounded-2xl border border-[#e0eae0] bg-gradient-to-b from-white to-[#f8fbf6] hover:border-[#b9dcb0] hover:shadow-md hover:-translate-y-0.5 transition-all text-center flex flex-col items-center justify-center min-h-[96px]"
-          >
-            <span
-              className={`w-10 h-10 rounded-xl ${item.iconBg} ${item.iconColor} grid place-items-center mb-2 group-hover:scale-105 transition-transform`}
+      {/* Services Grid matching MU 5 .dash-services */}
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
+        {services.map((item, idx) => {
+          const isEven = idx % 2 === 1;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.action}
+              className={`group px-2 py-3 rounded-2xl border border-[#c4e5b9] shadow-[0_8px_18px_rgba(0,147,57,0.07)] hover:border-[#95d682] hover:shadow-[0_12px_23px_rgba(2,47,58,0.08)] hover:-translate-y-0.5 transition-all text-center flex flex-col items-center justify-center min-h-[96px] cursor-pointer ${
+                isEven
+                  ? "bg-gradient-to-br from-[#effff2] to-[#d8f2df]"
+                  : "bg-gradient-to-br from-[#f4ffef] to-[#e3f5dc]"
+              }`}
             >
-              {item.icon}
-            </span>
-            <b className="block text-[11px] font-bold text-[#022f3a] leading-tight">
-              {item.name}
-            </b>
-            <small className="block text-[9px] text-[#97a7a6] mt-0.5 truncate max-w-full">
-              {item.desc}
-            </small>
-          </button>
-        ))}
+              <span
+                className={`w-[38px] h-[38px] rounded-[13px] grid place-items-center mb-2 text-[#06452e] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_5px_12px_rgba(0,147,57,0.13)] group-hover:scale-105 transition-transform ${
+                  isEven
+                    ? "bg-gradient-to-br from-[#d0f8a8] to-[#7bd85a]"
+                    : "bg-gradient-to-br from-[#b6f28d] to-[#6dd34c]"
+                }`}
+              >
+                {item.icon}
+              </span>
+              <b className="block text-[11px] font-bold text-[#022f3a] leading-tight">
+                {item.name}
+              </b>
+              <small className="block text-[9px] text-[#5c7872] mt-0.5 truncate max-w-full">
+                {item.desc}
+              </small>
+            </button>
+          );
+        })}
       </div>
     </section>
   );

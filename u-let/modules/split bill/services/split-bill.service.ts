@@ -54,10 +54,30 @@ function generateReceiptCode(): string {
 }
 
 const splitBillWithRelations = {
-  creator: { select: { id: true, nama: true, nomor_hp: true } },
+  creator: {
+    select: {
+      id: true,
+      nama: true,
+      nomor_hp: true,
+      userProfile: { select: { url_foto_profil: true } },
+      settingsNavigationHub: {
+        select: { privasi_foto_profil: true, izin_split_bill: true },
+      },
+    },
+  },
   members: {
     include: {
-      member: { select: { id: true, nama: true, nomor_hp: true } },
+      member: {
+        select: {
+          id: true,
+          nama: true,
+          nomor_hp: true,
+          userProfile: { select: { url_foto_profil: true } },
+          settingsNavigationHub: {
+            select: { privasi_foto_profil: true, izin_split_bill: true },
+          },
+        },
+      },
       payment: true,
     },
     orderBy: [{ apakah_pembuat: "desc" as const }, { createdAt: "asc" as const }],
@@ -91,6 +111,9 @@ function serializeSplitBill(bill: SplitBillWithRelations): SplitBillItem {
       id: bill.creator.id,
       name: bill.creator.nama || "Pengguna U-LET",
       phone: normalizeToPlus62(bill.creator.nomor_hp || ""),
+      avatarUrl: bill.creator.settingsNavigationHub?.privasi_foto_profil
+        ? bill.creator.userProfile?.url_foto_profil || null
+        : null,
     },
     members: (bill.members || []).map((m: SplitBillWithRelations["members"][number]) => {
       const status = (m.status_pembayaran as SplitBillMemberPaymentStatus) || "UNPAID";
@@ -101,6 +124,9 @@ function serializeSplitBill(bill: SplitBillWithRelations): SplitBillItem {
         userId: m.memberUserId,
         name: m.member.nama || "Pengguna U-LET",
         phone: normalizeToPlus62(m.member.nomor_hp || ""),
+        avatarUrl: m.member.settingsNavigationHub?.privasi_foto_profil
+          ? m.member.userProfile?.url_foto_profil || null
+          : null,
         isCreator: Boolean(m.apakah_pembuat),
         addMethod: m.metode_penambahan,
         share: Math.round(m.nominal_kewajiban),
@@ -198,6 +224,10 @@ export class SplitBillService {
         id: true,
         nama: true,
         nomor_hp: true,
+        userProfile: { select: { url_foto_profil: true } },
+        settingsNavigationHub: {
+          select: { privasi_foto_profil: true, izin_split_bill: true },
+        },
       },
       orderBy: { nama: "asc" },
     });
@@ -213,6 +243,10 @@ export class SplitBillService {
           id: true,
           nama: true,
           nomor_hp: true,
+          userProfile: { select: { url_foto_profil: true } },
+          settingsNavigationHub: {
+            select: { privasi_foto_profil: true, izin_split_bill: true },
+          },
         },
         orderBy: { nama: "asc" },
       });
@@ -237,6 +271,10 @@ export class SplitBillService {
       id: u.id,
       name: u.nama || "Pengguna U-LET",
       phone: normalizeToPlus62(u.nomor_hp || ""),
+      avatarUrl: u.settingsNavigationHub?.privasi_foto_profil
+        ? u.userProfile?.url_foto_profil || null
+        : null,
+      allowSplitBill: Boolean(u.settingsNavigationHub?.izin_split_bill),
     }));
   }
 
@@ -284,20 +322,7 @@ export class SplitBillService {
             { members: { some: { memberUserId: user.id } } },
           ],
         },
-        include: {
-          creator: {
-            select: { id: true, nama: true, nomor_hp: true },
-          },
-          members: {
-            include: {
-              member: {
-                select: { id: true, nama: true, nomor_hp: true },
-              },
-              payment: true,
-            },
-            orderBy: [{ apakah_pembuat: "desc" }, { createdAt: "asc" }],
-          },
-        },
+        include: splitBillWithRelations,
         orderBy: { waktu_dibuat: "desc" },
       }),
       this.getFundingSources(user.id),
@@ -322,16 +347,7 @@ export class SplitBillService {
     const user = await this.resolveUser(userId);
     const bill = await prisma.splitBill.findUnique({
       where: { id: billId },
-      include: {
-        creator: { select: { id: true, nama: true, nomor_hp: true } },
-        members: {
-          include: {
-            member: { select: { id: true, nama: true, nomor_hp: true } },
-            payment: true,
-          },
-          orderBy: [{ apakah_pembuat: "desc" }, { createdAt: "asc" }],
-        },
-      },
+      include: splitBillWithRelations,
     });
 
     if (!bill) {
@@ -364,10 +380,25 @@ export class SplitBillService {
     const memberIds = validated.members.map((m) => m.userId);
     const existingUsers = await prisma.user.findMany({
       where: { id: { in: memberIds } },
-      select: { id: true },
+      select: {
+        id: true,
+        nama: true,
+        settingsNavigationHub: { select: { izin_split_bill: true } },
+      },
     });
     if (existingUsers.length !== memberIds.length) {
       throw new Error("Terdapat anggota yang belum terdaftar di U-LET.");
+    }
+
+    const blockedMember = existingUsers.find(
+      (u) => u.id !== creator.id && !Boolean(u.settingsNavigationHub?.izin_split_bill)
+    );
+    if (blockedMember) {
+      throw new Error(
+        `${
+          blockedMember.nama || "Pengguna tersebut"
+        } menonaktifkan Izin Split Bill di menu Pengaturan.`
+      );
     }
 
     const count = validated.members.length;
@@ -447,15 +478,7 @@ export class SplitBillService {
 
     const bill = await prisma.splitBill.findUnique({
       where: { id: billId },
-      include: {
-        creator: { select: { id: true, nama: true, nomor_hp: true } },
-        members: {
-          include: {
-            member: { select: { id: true, nama: true, nomor_hp: true } },
-            payment: true,
-          },
-        },
-      },
+      include: splitBillWithRelations,
     });
 
     if (!bill) {
@@ -647,15 +670,7 @@ export class SplitBillService {
 
     const bill = await prisma.splitBill.findUnique({
       where: { id: billId },
-      include: {
-        creator: { select: { id: true, nama: true, nomor_hp: true } },
-        members: {
-          include: {
-            member: { select: { id: true, nama: true, nomor_hp: true } },
-            payment: true,
-          },
-        },
-      },
+      include: splitBillWithRelations,
     });
 
     if (!bill) {
