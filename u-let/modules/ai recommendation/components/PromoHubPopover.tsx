@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { ProviderLogo } from "@/components/brand";
 import { ProviderPromoItem } from "../types";
 
 interface PromoHubPopoverProps {
@@ -81,13 +82,20 @@ export const PromoHubPopover: React.FC<PromoHubPopoverProps> = ({
             className="p-3 rounded-xl border border-[#e1eae1] bg-gradient-to-br from-[#fbfdf9] to-[#f4f9f2] flex flex-col justify-between hover:border-[#7ed957] transition-all"
           >
             <div>
-              <span
-                className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border mb-1.5 ${getProviderColor(
-                  promo.provider
-                )}`}
-              >
-                {promo.provider}
-              </span>
+              <div className="flex items-center gap-2 mb-1.5">
+                <ProviderLogo
+                  id={promo.provider}
+                  name={promo.provider}
+                  size="sm"
+                />
+                <span
+                  className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase border ${getProviderColor(
+                    promo.provider
+                  )}`}
+                >
+                  {promo.provider}
+                </span>
+              </div>
               <h4 className="font-sans font-bold text-xs text-[#022f3a] leading-snug line-clamp-2">
                 {promo.title}
               </h4>

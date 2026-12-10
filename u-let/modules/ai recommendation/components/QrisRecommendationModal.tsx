@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { ProviderLogo } from "@/components/brand";
 import {
   FundingSourceInfo,
   ProviderPromoItem,
@@ -560,46 +561,6 @@ export const QrisRecommendationModal: React.FC<QrisRecommendationModalProps> = (
     }).format(val);
   };
 
-  const getSourceInitial = (id: string) => {
-    switch (id.toLowerCase()) {
-      case "ulet":
-        return "U";
-      case "gopay":
-        return "G";
-      case "ovo":
-        return "OVO";
-      case "dana":
-        return "D";
-      case "shopee":
-      case "shopeepay":
-        return "S";
-      case "bca":
-        return "BCA";
-      default:
-        return "?";
-    }
-  };
-
-  const getSourceBg = (id: string) => {
-    switch (id.toLowerCase()) {
-      case "ulet":
-        return "bg-[#e1f5d8] text-[#1e783a]";
-      case "gopay":
-        return "bg-[#dff0ff] text-[#1671b4]";
-      case "ovo":
-        return "bg-[#f1e3ff] text-[#6b3e9c]";
-      case "dana":
-        return "bg-[#e1efff] text-[#1974bb]";
-      case "shopee":
-      case "shopeepay":
-        return "bg-[#fff0e6] text-[#d66d34]";
-      case "bca":
-        return "bg-[#e3edff] text-[#24539d]";
-      default:
-        return "bg-[#eff3f0] text-[#022f3a]";
-    }
-  };
-
   if (!isOpen) return null;
 
   return (
@@ -781,13 +742,7 @@ export const QrisRecommendationModal: React.FC<QrisRecommendationModalProps> = (
                     >
                       <div className="flex items-center justify-between gap-3">
                         {/* 1:1 Provider Logo */}
-                        <div
-                          className={`w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center font-black text-xs border border-black/5 ${getSourceBg(
-                            src.id
-                          )}`}
-                        >
-                          {getSourceInitial(src.id)}
-                        </div>
+                        <ProviderLogo id={src.id} name={src.name} size="md" />
 
                         {/* Source Info */}
                         <div className="flex-1 min-w-0">
@@ -999,13 +954,7 @@ export const QrisRecommendationModal: React.FC<QrisRecommendationModalProps> = (
                       className="flex items-center justify-between p-2.5 rounded-xl bg-[#fbfdf9] border border-[#edf2ed]"
                     >
                       <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-black ${getSourceBg(
-                            sId
-                          )}`}
-                        >
-                          {getSourceInitial(sId)}
-                        </div>
+                        <ProviderLogo id={sId} name={src?.name || sId} size="sm" />
                         <span className="text-xs font-bold text-[#022f3a]">
                           {src?.name || sId}
                         </span>

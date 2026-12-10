@@ -1,4 +1,5 @@
 import React from "react";
+import { ProviderLogo } from "@/components/brand";
 import { SplitBillItem, SplitBillMemberItem, SplitBillSourceId } from "../types";
 
 export function formatRupiah(value: number): string {
@@ -154,45 +155,15 @@ export function getBillStatusBadge(
   return { label: "Berlangsung", tone: "active" };
 }
 
-export const SourceLogoTile: React.FC<{ sourceId: SplitBillSourceId | string }> = ({
-  sourceId,
-}) => {
-  switch (sourceId) {
-    case "ulet":
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#009339] text-white flex items-center justify-center font-heading font-extrabold text-xs shrink-0 shadow-sm">
-          U
-        </div>
-      );
-    case "gopay":
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#00AED6] text-white flex items-center justify-center font-heading font-extrabold text-[11px] shrink-0 shadow-sm">
-          GP
-        </div>
-      );
-    case "ovo":
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#4C3494] text-white flex items-center justify-center font-heading font-extrabold text-[11px] shrink-0 shadow-sm">
-          OVO
-        </div>
-      );
-    case "dana":
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#118EEA] text-white flex items-center justify-center font-heading font-extrabold text-[10px] shrink-0 shadow-sm">
-          DANA
-        </div>
-      );
-    case "shopee":
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#EE4D2D] text-white flex items-center justify-center font-heading font-extrabold text-[11px] shrink-0 shadow-sm">
-          SPay
-        </div>
-      );
-    default:
-      return (
-        <div className="w-10 h-10 rounded-xl bg-[#eef4ef] text-[#022f3a] flex items-center justify-center font-heading font-extrabold text-xs shrink-0">
-          Rp
-        </div>
-      );
-  }
+export const SourceLogoTile: React.FC<{
+  sourceId: SplitBillSourceId | string;
+  sourceName?: string;
+}> = ({ sourceId, sourceName }) => {
+  return (
+    <ProviderLogo
+      id={sourceId}
+      name={sourceName || sourceId.toUpperCase()}
+      size="md"
+    />
+  );
 };

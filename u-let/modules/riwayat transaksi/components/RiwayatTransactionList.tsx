@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ProviderLogo } from "@/components/brand";
 import { UnifiedMutationItem } from "../types";
 import {
   formatCardDateParts,
@@ -141,11 +142,16 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
                       {item.sources.map((srcName) => (
                         <span
                           key={srcName}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${getProviderChipClasses(
+                          className={`inline-flex items-center gap-1.5 rounded-full border pl-1 pr-2 py-0.5 text-[10.5px] font-bold ${getProviderChipClasses(
                             srcName
                           )}`}
                         >
-                          <i className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
+                          <ProviderLogo
+                            id={srcName}
+                            name={srcName}
+                            size="sm"
+                            className="!w-4 !h-4 !p-0.5 !rounded-[5px] !shadow-none"
+                          />
                           <span>{srcName}</span>
                         </span>
                       ))}
@@ -218,11 +224,17 @@ export const RiwayatTransactionList: React.FC<RiwayatTransactionListProps> = ({
                       {item.sources.map((srcName) => (
                         <span
                           key={srcName}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${getProviderChipClasses(
+                          className={`inline-flex items-center gap-1 rounded-full border pl-1 pr-2 py-0.5 text-[10px] font-bold ${getProviderChipClasses(
                             srcName
                           )}`}
                         >
-                          {srcName}
+                          <ProviderLogo
+                            id={srcName}
+                            name={srcName}
+                            size="sm"
+                            className="!w-3.5 !h-3.5 !p-0.5 !rounded-[4px] !shadow-none"
+                          />
+                          <span>{srcName}</span>
                         </span>
                       ))}
                     </div>

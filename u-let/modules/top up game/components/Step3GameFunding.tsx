@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { ProviderLogo } from "@/components/brand";
 import { GameFundingSource } from "../types";
 import { formatRupiah } from "../utils/game-validators";
 
@@ -10,53 +11,6 @@ interface Step3GameFundingProps {
   selectedSourceId: string;
   onSelectSource: (sourceId: string) => void;
 }
-
-const SourceTileLogo: React.FC<{ logoCode: string; name: string }> = ({
-  logoCode,
-  name,
-}) => {
-  const code = logoCode.toUpperCase();
-  if (code === "ULET") {
-    return (
-      <div className="w-[42px] h-[42px] rounded-xl bg-[#009339] text-white font-heading font-black text-[10px] grid place-items-center shrink-0">
-        U-LET
-      </div>
-    );
-  }
-  if (code === "GOPAY") {
-    return (
-      <div className="w-[42px] h-[42px] rounded-xl bg-[#00AED6] text-white font-heading font-black text-[11px] grid place-items-center shrink-0">
-        GP
-      </div>
-    );
-  }
-  if (code === "OVO") {
-    return (
-      <div className="w-[42px] h-[42px] rounded-xl bg-[#4C3494] text-white font-heading font-black text-[11px] grid place-items-center shrink-0">
-        OVO
-      </div>
-    );
-  }
-  if (code === "DANA") {
-    return (
-      <div className="w-[42px] h-[42px] rounded-xl bg-[#118EEA] text-white font-heading font-black text-[10px] grid place-items-center shrink-0">
-        DANA
-      </div>
-    );
-  }
-  if (code === "SHOPEEPAY" || code === "SHOPEE") {
-    return (
-      <div className="w-[42px] h-[42px] rounded-xl bg-[#EE4D2D] text-white font-heading font-black text-[10px] grid place-items-center shrink-0">
-        SPay
-      </div>
-    );
-  }
-  return (
-    <div className="w-[42px] h-[42px] rounded-xl bg-[#eaf1ec] text-[#022f3a] font-heading font-black text-xs grid place-items-center shrink-0">
-      {name.slice(0, 3).toUpperCase()}
-    </div>
-  );
-};
 
 export const Step3GameFunding: React.FC<Step3GameFundingProps> = ({
   totalDue,
@@ -103,7 +57,11 @@ export const Step3GameFunding: React.FC<Step3GameFundingProps> = ({
                     : "border-[#e0e9e2] bg-white hover:border-[#b8dcb0] hover:shadow-xs cursor-pointer"
                 }`}
               >
-                <SourceTileLogo logoCode={src.logoCode} name={src.name} />
+                <ProviderLogo
+                  id={src.id || src.logoCode}
+                  name={src.name}
+                  size="md"
+                />
                 <div className="min-w-0 flex-1">
                   <strong className="block text-xs font-heading font-extrabold text-[#173f44] truncate">
                     {src.name}

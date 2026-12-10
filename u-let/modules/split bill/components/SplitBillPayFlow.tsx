@@ -81,7 +81,7 @@ export const SplitBillSourceStep: React.FC<SplitBillSourceStepProps> = ({
               }`}
             >
               <div className="flex items-center gap-3">
-                <SourceLogoTile sourceId={source.id} />
+                <SourceLogoTile sourceId={source.id} sourceName={source.name} />
                 <div className="flex-1 min-w-0">
                   <b className="block text-sm font-bold text-[#022f3a]">
                     {source.name}
