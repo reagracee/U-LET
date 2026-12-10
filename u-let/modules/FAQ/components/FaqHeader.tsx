@@ -21,11 +21,11 @@ export const FaqHeader: React.FC<FaqHeaderProps> = ({
 }) => {
   const router = useRouter();
   const session = useClientSession();
-  const resolvedName = userName || session?.nama || "";
+  const resolvedName = session?.nama || userName || "";
   const displayName = resolvedName || "Memuat...";
-  const resolvedAvatar = avatarUrl || session?.urlFotoProfil || null;
-  const resolvedUserId = userId || session?.userId || undefined;
-  const resolvedKyc = userName ? isKycVerified : Boolean(session?.statusKyc);
+  const resolvedAvatar = session?.urlFotoProfil || avatarUrl || null;
+  const resolvedUserId = session?.userId || userId || undefined;
+  const resolvedKyc = session ? Boolean(session.statusKyc) : isKycVerified;
   const initials = getInitials(resolvedName);
 
   return (
@@ -52,11 +52,11 @@ export const FaqHeader: React.FC<FaqHeaderProps> = ({
         </button>
       </div>
 
-      {/* Topbar Right: Profile Chip & Notifikasi Terpusat */}
+      {/* Topbar Right: Centralized Notification & Profile Chip */}
       <div className="flex items-center gap-3 sm:gap-4">
         <NotificationCenterBell
           userId={resolvedUserId}
-          buttonClassName="w-10 h-10"
+          buttonClassName="relative w-10 h-10 rounded-xl bg-white border border-[#dce8de] text-[#42616a] hover:border-[#80c98d] hover:text-[#022f3a] grid place-items-center transition-all shadow-xs cursor-pointer"
         />
 
         {/* User Profile Chip */}
@@ -77,8 +77,8 @@ export const FaqHeader: React.FC<FaqHeaderProps> = ({
               initials
             )}
           </span>
-          <div className="min-w-0 hidden xs:block">
-            <b className="block text-xs font-bold text-[#022f3a] truncate max-w-[120px] sm:max-w-[160px]">
+          <div className="min-w-0">
+            <b className="block text-xs font-bold text-[#022f3a] truncate max-w-[140px] sm:max-w-[180px]">
               {displayName}
             </b>
             <small className="block text-[10px] text-[#819294] mt-0.5">
@@ -90,11 +90,20 @@ export const FaqHeader: React.FC<FaqHeaderProps> = ({
               ) : (
                 <span className="text-[#c08608] font-bold flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#f5c85b]" />
-                  Belum verifikasi
+                  Akun belum terverifikasi
                 </span>
               )}
             </small>
           </div>
+          <svg
+            className="w-4 h-4 text-[#819294] group-hover:text-[#022f3a] transition-transform ml-1 hidden sm:block"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
         </Link>
       </div>
     </header>

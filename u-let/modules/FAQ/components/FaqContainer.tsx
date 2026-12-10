@@ -165,21 +165,7 @@ export const FaqContainer: React.FC = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#edf3e9] via-[#f5f7f1] to-[#e9f0e8] text-[#022f3a] font-sans">
       {/* Sidebar (WF 24: Stay/Non-Scroll, FAQ Menu Active) */}
-      <DashboardSidebar
-        activeView="faq"
-        setActiveView={(view) => {
-          if (view === "dashboard") window.location.href = "/dashboard";
-          else if (view === "akun-tertaut") window.location.href = "/akun-tertaut";
-          else if (view === "faq") {
-            // Already on FAQ
-          } else {
-            window.location.href = "/dashboard";
-          }
-        }}
-        onOpenVault={() => {
-          window.location.href = "/akun-tertaut";
-        }}
-      />
+      <DashboardSidebar activeView="faq" />
 
       {/* Main Area */}
       <div className="md:ml-[238px] min-h-screen flex flex-col">

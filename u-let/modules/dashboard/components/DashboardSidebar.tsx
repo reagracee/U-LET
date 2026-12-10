@@ -129,7 +129,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
         <Link
           href="/riwayat-transaksi"
-          onClick={() => setActiveView?.("transactions")}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "transactions"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
@@ -165,7 +164,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
         <Link
           href="/news-insight"
-          onClick={() => setActiveView?.("news")}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "news"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"
@@ -181,7 +179,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
         <Link
           href="/faq"
-          onClick={() => setActiveView?.("faq")}
           className={`w-full py-2.5 px-3 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-all ${
             activeView === "faq"
               ? "bg-gradient-to-r from-[#7ed957]/25 to-[#7ed957]/10 text-[#c8f6ad] border-l-4 border-[#7ed957] font-bold"

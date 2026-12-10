@@ -40,7 +40,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       <div className="flex items-center gap-3 sm:gap-4">
         <NotificationCenterBell
           userId={resolvedUserId}
-          buttonClassName="w-10 h-10"
+          buttonClassName="relative w-10 h-10 rounded-xl bg-white border border-[#dce8de] text-[#42616a] hover:border-[#80c98d] hover:text-[#022f3a] grid place-items-center transition-all shadow-xs cursor-pointer"
         />
 
         {/* Profile Chip */}

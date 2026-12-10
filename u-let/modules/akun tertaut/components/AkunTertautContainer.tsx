@@ -249,17 +249,7 @@ export const AkunTertautContainer: React.FC = () => {
       )}
 
       {/* Sidebar (WF 7: Stay/Non-Scroll dengan menu Akun Tertaut aktif) */}
-      <DashboardSidebar
-        activeView="akun-tertaut"
-        setActiveView={(view) => {
-          if (view === "dashboard") router.push("/dashboard");
-          else if (view === "akun-tertaut") router.push("/akun-tertaut");
-          else router.push(`/dashboard?view=${view}`);
-        }}
-        onOpenVault={() => {
-          // Already on Akun Tertaut
-        }}
-      />
+      <DashboardSidebar activeView="akun-tertaut" />
 
       {/* Main Area */}
       <div className="md:ml-[238px] min-h-screen flex flex-col pb-16">
