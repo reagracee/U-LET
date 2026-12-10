@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { Metadata } from "next";
+import { UletLoader } from "@/components/brand";
 import { PdamContainer } from "@/modules/top up PDAM";
 
 export const metadata: Metadata = {
@@ -12,8 +13,8 @@ export default function AirPdamPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f5f8f3] flex items-center justify-center text-xs font-bold text-[#022f3a]">
-          Memuat Pembayaran PDAM...
+        <div className="min-h-screen bg-[#f5f8f3] flex items-center justify-center p-4">
+          <UletLoader size="lg" label="Memuat Pembayaran PDAM..." />
         </div>
       }
     >

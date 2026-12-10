@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, AlertCircle, CheckCircle2, Check, RefreshCw } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 
 interface Step3ScanWajahProps {
   onComplete: (data: { tokenLiveness: string }) => void;
@@ -314,12 +315,12 @@ export const Step3ScanWajah: React.FC<Step3ScanWajahProps> = ({
             className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#7ed957] text-[#17452e] text-xs font-black hover:bg-[#6dca49] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-[#7ed957]/20 active:scale-98 disabled:opacity-50"
           >
             {isRunning ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>
-                  Memindai wajah ({currentStepIndex + 1}/{LIVENESS_SEQUENCE.length})...
-                </span>
-              </>
+              <UletLoader
+                variant="inline"
+                size="sm"
+                tone="on-primary"
+                label={`Memindai wajah (${currentStepIndex + 1}/${LIVENESS_SEQUENCE.length})...`}
+              />
             ) : isDone ? (
               <>
                 <RefreshCw className="w-4 h-4 stroke-[2.2]" />
@@ -358,7 +359,12 @@ export const Step3ScanWajah: React.FC<Step3ScanWajahProps> = ({
           className="w-full sm:w-auto px-7 py-3 rounded-xl bg-[#7ed957] text-[#17452e] text-xs font-black hover:bg-[#6dca49] transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-md shadow-[#7ed957]/20 active:scale-98"
         >
           {isSubmitting ? (
-            <span>Mengaktifkan Akun...</span>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Mengaktifkan Akun..."
+            />
           ) : (
             <>
               <span>Selesai</span>

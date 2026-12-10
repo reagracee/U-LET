@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { NotificationCenterBell } from "@/components/notifications/NotificationCenterBell";
 import {
   getInitials,
@@ -327,11 +328,8 @@ export const RiwayatContainer: React.FC = () => {
 
           {/* Section 2: Daftar Riwayat Transaksi */}
           {isLoading ? (
-            <div className="rounded-[20px] border border-[#dce8de] bg-white py-20 flex flex-col items-center justify-center text-[#5c7579]">
-              <Loader2 className="w-8 h-8 animate-spin text-[#009339] mb-3" />
-              <p className="text-[14px] font-medium">
-                Memuat catatan mutasi gabungan...
-              </p>
+            <div className="rounded-[20px] border border-[#dce8de] bg-white py-20 flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat catatan mutasi gabungan..." />
             </div>
           ) : (
             <RiwayatTransactionList

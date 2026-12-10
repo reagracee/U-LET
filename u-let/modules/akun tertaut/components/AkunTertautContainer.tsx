@@ -20,6 +20,7 @@ import { ModalKelolaAkun } from "./ModalKelolaAkun";
 import { ModalKonfirmasiCabut } from "./ModalKonfirmasiCabut";
 import { DashboardSidebar } from "@/modules/dashboard/components/DashboardSidebar";
 import { KycReminderStrip } from "@/modules/dashboard/components/KycReminderStrip";
+import { UletLoader } from "@/components/brand";
 import { readClientSession, syncClientSession } from "@/lib/client-session";
 
 export const AkunTertautContainer: React.FC = () => {
@@ -226,12 +227,8 @@ export const AkunTertautContainer: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#f5f8f3] flex flex-col items-center justify-center gap-3">
-        <svg className="animate-spin w-8 h-8 text-[#009339]" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-        </svg>
-        <span className="text-xs font-bold text-[#022f3a]">Memuat Akun Tertaut...</span>
+      <div className="min-h-screen bg-[#f5f8f3] flex items-center justify-center p-4">
+        <UletLoader size="lg" label="Memuat Akun Tertaut..." />
       </div>
     );
   }

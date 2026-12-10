@@ -12,6 +12,7 @@ import SubscriptionCalendarWidget from "./SubscriptionCalendarWidget";
 import NewsInsightSection from "./NewsInsightSection";
 import QrisFab from "./QrisFab";
 import DashboardModals from "./DashboardModals";
+import { UletLoader } from "@/components/brand";
 import { readClientSession, syncClientSession } from "@/lib/client-session";
 import { DashboardData, DashboardModalType } from "../types";
 import { TransferContainer } from "@/modules/transfer/components/TransferContainer";
@@ -224,12 +225,8 @@ export const DashboardContainer: React.FC = () => {
 
   if (isLoading || !data) {
     return (
-      <div className="min-h-screen bg-[#f5f8f3] flex flex-col items-center justify-center gap-3">
-        <svg className="animate-spin w-8 h-8 text-[#009339]" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-        </svg>
-        <span className="text-xs font-bold text-[#022f3a]">Memuat Dashboard U-LET...</span>
+      <div className="min-h-screen bg-[#f5f8f3] flex items-center justify-center p-4">
+        <UletLoader size="lg" label="Memuat Dashboard U-LET..." />
       </div>
     );
   }

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Info, Loader2, X } from "lucide-react";
-import { ProviderLogo } from "@/components/brand";
+import { Check, ChevronDown, Info, X } from "lucide-react";
+import { ProviderLogo, UletLoader } from "@/components/brand";
 import { PengaturanFundingAccount } from "../types";
 
 interface PriorityOrderModalProps {
@@ -259,10 +259,12 @@ export const PriorityOrderModal: React.FC<PriorityOrderModalProps> = ({
             className="inline-flex items-center justify-center gap-2 rounded-[12px] bg-[#7ed957] hover:bg-[#6fcb47] text-[#022f3a] font-bold text-[14px] py-3 px-4 transition-colors cursor-pointer disabled:opacity-60"
           >
             {isSaving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Menyimpan...</span>
-              </>
+              <UletLoader
+                variant="inline"
+                size="sm"
+                tone="on-primary"
+                label="Menyimpan..."
+              />
             ) : (
               <span>Simpan Prioritas</span>
             )}

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Download, X } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 import {
   PlnBootstrapUser,
@@ -503,11 +504,8 @@ export const PlnContainer: React.FC<PlnContainerProps> = ({
           className="flex-1 min-h-0 overflow-y-auto px-4 py-5 md:px-7 md:py-6"
         >
           {isLoading ? (
-            <div className="min-h-[240px] flex flex-col items-center justify-center gap-3">
-              <div className="w-8 h-8 rounded-full border-3 border-[#d8ebd4] border-t-[#009339] animate-spin" />
-              <span className="text-xs font-semibold text-[#557168]">
-                Memuat layanan Listrik PLN...
-              </span>
+            <div className="min-h-[240px] flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat layanan Listrik PLN..." />
             </div>
           ) : (
             <>
@@ -692,7 +690,16 @@ export const PlnContainer: React.FC<PlnContainerProps> = ({
                 onClick={() => void handleConfirmPin()}
                 className="w-full h-12 rounded-xl border border-[#6bc648] bg-[#7ed957] text-[#163d28] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition hover:bg-[#8ce36b] disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                <span>{isSubmitting ? "Memproses..." : "Konfirmasi"}</span>
+                {isSubmitting ? (
+                  <UletLoader
+                    variant="inline"
+                    size="sm"
+                    tone="on-primary"
+                    label="Memproses..."
+                  />
+                ) : (
+                  <span>Konfirmasi</span>
+                )}
               </button>
             )}
 
@@ -728,7 +735,16 @@ export const PlnContainer: React.FC<PlnContainerProps> = ({
                 onClick={() => void handleRefreshPendingStatus()}
                 className="w-full h-12 rounded-xl border border-[#6bc648] bg-[#7ed957] text-[#163d28] text-xs font-extrabold hover:bg-[#8ce36b] transition disabled:opacity-50"
               >
-                {isSubmitting ? "Memeriksa Status..." : "Perbarui Status"}
+                {isSubmitting ? (
+                  <UletLoader
+                    variant="inline"
+                    size="sm"
+                    tone="on-primary"
+                    label="Memeriksa Status..."
+                  />
+                ) : (
+                  <span>Perbarui Status</span>
+                )}
               </button>
             )}
 

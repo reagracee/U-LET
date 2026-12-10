@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Lock, Delete, RotateCcw, AlertCircle, Loader2 } from "lucide-react";
+import { Lock, Delete, RotateCcw, AlertCircle } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 
 interface QrisStep3PinProps {
   totalBayarAkhir: number;
@@ -224,10 +225,12 @@ export function QrisStep3Pin({
           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#7ed957] py-3 text-xs font-extrabold text-[#063c43] shadow-md shadow-[#7ed957]/30 transition hover:bg-[#8ee267] active:scale-95 disabled:cursor-not-allowed disabled:bg-[#d8eed3] disabled:text-[#889d84]"
         >
           {isLoading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Memproses SNAP BI...</span>
-            </>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Memproses SNAP BI..."
+            />
           ) : (
             <span>Konfirmasi Transaksi</span>
           )}

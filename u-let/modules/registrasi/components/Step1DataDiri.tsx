@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { UletPolicyModal } from "@/components/legal/UletPolicyModal";
 import { Step1DataDiriSchema } from "../schemas/registrasi.schema";
 import { RegistrationFormData } from "../types";
@@ -301,10 +302,12 @@ export default function Step1DataDiri({
           className="w-full py-3.5 px-6 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-lg hover:shadow-[#7ed957]/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98 shadow-sm"
         >
           {isLoading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Memproses Data...</span>
-            </>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Memproses Data..."
+            />
           ) : (
             <>
               <span>Kirim kode verifikasi</span>

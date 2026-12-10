@@ -2,9 +2,9 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { X, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { X, CheckCircle2, AlertCircle } from "lucide-react";
 import { RegisterAuthSchema } from "../schemas/auth.schema";
-import { BrandIcon } from "@/components/brand";
+import { BrandIcon, UletLoader } from "@/components/brand";
 import { UletPolicyModal } from "@/components/legal/UletPolicyModal";
 
 interface AuthModalProps {
@@ -259,10 +259,12 @@ export default function AuthModal({
             className="w-full py-3.5 rounded-xl bg-[#7ed957] hover:bg-[#6ecb47] text-[#022f3a] text-sm font-black transition-all cursor-pointer shadow-md active:scale-95 disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
           >
             {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Memproses...</span>
-              </>
+              <UletLoader
+                variant="inline"
+                size="sm"
+                tone="on-primary"
+                label="Memproses..."
+              />
             ) : mode === "daftar" ? (
               "Daftar Akun Baru"
             ) : (

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 import type { UnifiedNotificationItem } from "@/lib/notifications.service";
 
@@ -156,8 +157,8 @@ export const NotificationCenterBell: React.FC<NotificationCenterBellProps> = ({
 
             <div className="flex-1 space-y-2 overflow-y-auto p-2.5">
               {isLoading && notifications.length === 0 ? (
-                <div className="py-8 text-center text-xs font-semibold text-[#7c908b]">
-                  Memuat notifikasi...
+                <div className="py-6 flex items-center justify-center">
+                  <UletLoader size="sm" label="Memuat notifikasi..." />
                 </div>
               ) : notifications.length === 0 ? (
                 <div className="py-8 text-center">

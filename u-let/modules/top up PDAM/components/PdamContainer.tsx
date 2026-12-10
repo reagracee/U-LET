@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Download, X } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 import {
   PdamBootstrapUser,
@@ -348,8 +349,8 @@ export const PdamContainer: React.FC<PdamContainerProps> = ({
           className="flex-1 overflow-y-auto px-4 sm:px-7 py-5 bg-white min-h-[260px]"
         >
           {isLoading && provinces.length === 0 ? (
-            <div className="py-16 text-center text-sm text-[#6f8387]">
-              Memuat layanan Pembayaran PDAM...
+            <div className="py-16 flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat layanan Pembayaran PDAM..." />
             </div>
           ) : step === "provider" ? (
             <Step1PdamProvider
@@ -483,8 +484,19 @@ export const PdamContainer: React.FC<PdamContainerProps> = ({
               onClick={() => void handleConfirmPinPayment()}
               className="w-full h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7ed957] hover:bg-[#6ec948] disabled:bg-[#dce7de] disabled:text-[#7e918b] disabled:cursor-not-allowed text-xs font-extrabold text-[#022f3a] transition-colors cursor-pointer"
             >
-              <span>{isSubmitting ? "Memproses Pembayaran..." : "Konfirmasi"}</span>
-              <ArrowRight className="w-4 h-4" />
+              {isSubmitting ? (
+                <UletLoader
+                  variant="inline"
+                  size="sm"
+                  tone="on-primary"
+                  label="Memproses Pembayaran..."
+                />
+              ) : (
+                <>
+                  <span>Konfirmasi</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </footer>
         )}
@@ -519,7 +531,16 @@ export const PdamContainer: React.FC<PdamContainerProps> = ({
                 onClick={() => void handleRefreshPending()}
                 className="w-full h-11 rounded-xl bg-[#7ed957] hover:bg-[#6ec948] disabled:opacity-60 text-xs font-extrabold text-[#022f3a] transition-colors cursor-pointer"
               >
-                {isSubmitting ? "Memeriksa Status..." : "Perbarui Status"}
+                {isSubmitting ? (
+                  <UletLoader
+                    variant="inline"
+                    size="sm"
+                    tone="on-primary"
+                    label="Memeriksa Status..."
+                  />
+                ) : (
+                  <span>Perbarui Status</span>
+                )}
               </button>
             ) : (
               <button

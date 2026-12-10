@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Metadata } from "next";
+import { UletLoader } from "@/components/brand";
 import { SmartBudgetingContainer } from "@/modules/smart budgeting";
 
 export const metadata: Metadata = {
@@ -12,8 +13,8 @@ export default function SmartBudgetingPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#eff6ed] text-xs font-bold text-[#022f3a]">
-          Memuat data Smart Budgeting U-LET...
+        <div className="flex min-h-screen items-center justify-center bg-[#eff6ed] p-4">
+          <UletLoader size="lg" label="Memuat data Smart Budgeting U-LET..." />
         </div>
       }
     >

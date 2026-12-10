@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Calendar, Plus } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { SubscriptionSidebar } from "./SubscriptionSidebar";
 import { SubscriptionHeader } from "./SubscriptionHeader";
 import { SubscriptionOverviewGrid } from "./SubscriptionOverviewGrid";
@@ -330,8 +331,8 @@ export function SubscriptionReminderContainer() {
           </div>
 
           {isLoading || !todayDate ? (
-            <div className="rounded-3xl border border-[#e0eae0] bg-white p-12 text-center text-xs font-bold text-[#60777b]">
-              Memuat catatan langganan U-LET...
+            <div className="rounded-3xl border border-[#e0eae0] bg-white p-12 flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat catatan langganan U-LET..." />
             </div>
           ) : (
             <>

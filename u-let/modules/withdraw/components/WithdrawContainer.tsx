@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Download, Loader2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, X } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 import {
   WithdrawMethodOption,
@@ -424,10 +425,7 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
         >
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 text-[#5c7579]">
-              <Loader2 className="w-8 h-8 animate-spin text-[#009339] mb-3" />
-              <p className="text-[14px] font-medium">
-                Memuat layanan Withdraw...
-              </p>
+              <UletLoader size="lg" label="Memuat layanan Withdraw..." />
             </div>
           ) : (
             <>
@@ -579,10 +577,12 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
                   className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#7ed957] hover:bg-[#6fcb47] disabled:bg-[#dfe9e0] disabled:text-[#869c90] disabled:cursor-not-allowed text-[#022f3a] font-bold text-[14.5px] py-3 px-4 transition-all cursor-pointer"
                 >
                   {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Memproses...</span>
-                    </>
+                    <UletLoader
+                      variant="inline"
+                      size="sm"
+                      tone="on-primary"
+                      label="Memproses..."
+                    />
                   ) : (
                     <span>Verifikasi PIN</span>
                   )}
@@ -620,10 +620,12 @@ export const WithdrawContainer: React.FC<WithdrawContainerProps> = ({
                       className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#7ed957] hover:bg-[#6fcb47] disabled:opacity-60 text-[#022f3a] font-bold text-[14.5px] py-3 px-4 transition-all cursor-pointer"
                     >
                       {isSubmitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Memeriksa...</span>
-                        </>
+                        <UletLoader
+                          variant="inline"
+                          size="sm"
+                          tone="on-primary"
+                          label="Memeriksa..."
+                        />
                       ) : (
                         <>
                           <span>Periksa Status</span>

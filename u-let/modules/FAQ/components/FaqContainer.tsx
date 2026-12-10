@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { DashboardSidebar } from "@/modules/dashboard/components/DashboardSidebar";
+import { UletLoader } from "@/components/brand";
 import { FaqHeader } from "./FaqHeader";
 import { FaqHero } from "./FaqHero";
 import { FaqToolbar } from "./FaqToolbar";
@@ -221,29 +222,8 @@ export const FaqContainer: React.FC = () => {
 
           {/* Loading State */}
           {isLoading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3">
-              <svg
-                className="w-8 h-8 animate-spin text-[#009339]"
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8v8z"
-                />
-              </svg>
-              <span className="text-xs font-bold text-[#022f3a]">
-                Memuat data Pusat Bantuan FAQ...
-              </span>
+            <div className="py-20 flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat data Pusat Bantuan FAQ..." />
             </div>
           ) : error ? (
             /* Error State (User Story 6.7) */

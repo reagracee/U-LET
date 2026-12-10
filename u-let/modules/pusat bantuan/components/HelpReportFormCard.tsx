@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Loader2, MessageSquareText, Send } from "lucide-react";
+import { Check, ChevronDown, MessageSquareText, Send } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { SupportCategoryOption } from "../types";
 
 const FALLBACK_SUPPORT_CATEGORIES: SupportCategoryOption[] = [
@@ -372,10 +373,12 @@ export const HelpReportFormCard: React.FC<HelpReportFormCardProps> = ({
             }`}
           >
             {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Mengirim laporan...</span>
-              </>
+              <UletLoader
+                variant="inline"
+                size="sm"
+                tone="on-primary"
+                label="Mengirim laporan..."
+              />
             ) : (
               <>
                 <span>Kirim laporan demo</span>

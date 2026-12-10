@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo } from "react";
-import { Check, Clock, Copy, History, Loader2 } from "lucide-react";
+import { Check, Clock, Copy, History } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { WithdrawTransactionItem } from "../types";
 import {
   buildCode128Geometry,
@@ -55,8 +56,8 @@ export const Step5WithdrawCode: React.FC<Step5WithdrawCodeProps> = ({
     return (
       <div className="max-w-[580px] mx-auto animate-fadeIn">
         <div className="rounded-[24px] border border-[#dce8de] bg-white px-6 py-10 text-center shadow-[0_10px_28px_rgba(2,47,58,0.05)]">
-          <div className="mx-auto mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#fff8e4] text-[#b7791f]">
-            <Loader2 className="w-7 h-7 animate-spin" />
+          <div className="mx-auto mb-3 flex justify-center">
+            <UletLoader size="md" showTrack={false} />
           </div>
           <h2 className="font-heading text-[21px] font-bold text-[#022f3a] mb-2">
             Memeriksa Status Mitra
@@ -66,8 +67,11 @@ export const Step5WithdrawCode: React.FC<Step5WithdrawCodeProps> = ({
             sedang diproses sebelum mengembalikan dana.
           </p>
           <span className="inline-flex items-center gap-2 rounded-full bg-[#f4f8f4] border border-[#dce8de] px-4 py-2 text-[12.5px] font-semibold text-[#45685a]">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009339]" />
-            <span>Memverifikasi status penarikan</span>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              label="Memverifikasi status penarikan"
+            />
           </span>
         </div>
       </div>

@@ -14,7 +14,6 @@ import {
   FileText,
   KeyRound,
   Link2,
-  Loader2,
   Lock,
   MailCheck,
   Megaphone,
@@ -25,7 +24,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { ProviderLogo } from "@/components/brand";
+import { ProviderLogo, UletLoader } from "@/components/brand";
 import { NotificationCenterBell } from "@/components/notifications/NotificationCenterBell";
 import {
   getInitials,
@@ -321,11 +320,8 @@ export const PengaturanContainer: React.FC = () => {
           </div>
 
           {isLoading ? (
-            <div className="rounded-[24px] border border-[#dce8de] bg-white py-20 flex flex-col items-center justify-center text-[#5c7579]">
-              <Loader2 className="w-8 h-8 animate-spin text-[#009339] mb-3" />
-              <p className="text-[14px] font-medium">
-                Memuat pengaturan akun...
-              </p>
+            <div className="rounded-[24px] border border-[#dce8de] bg-white py-20 flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat pengaturan akun..." />
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">

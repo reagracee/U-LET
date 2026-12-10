@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { UletLoader } from "@/components/brand";
 import { ConnectedEwalletItem, DashboardModalType, UserProfile } from "../types";
 
 interface DashboardModalsProps {
@@ -165,9 +166,18 @@ export const DashboardModals: React.FC<DashboardModalsProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-2.5 rounded-xl font-bold text-xs bg-[#022f3a] hover:bg-[#063c43] text-white transition-all shadow-sm"
+                className="w-full py-2.5 rounded-xl font-bold text-xs bg-[#022f3a] hover:bg-[#063c43] text-white transition-all shadow-sm flex items-center justify-center"
               >
-                {isSubmitting ? "Menghubungkan..." : `Otorisasi & Hubungkan ${selectedProvider}`}
+                {isSubmitting ? (
+                  <UletLoader
+                    variant="inline"
+                    size="sm"
+                    tone="on-dark"
+                    label="Menghubungkan..."
+                  />
+                ) : (
+                  `Otorisasi & Hubungkan ${selectedProvider}`
+                )}
               </button>
             </form>
           </div>

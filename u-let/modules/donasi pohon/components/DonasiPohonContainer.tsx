@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Download, Loader2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, X } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 import {
   DonasiFundingSource,
@@ -377,10 +378,7 @@ export const DonasiPohonContainer: React.FC<DonasiPohonContainerProps> = ({
         >
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 text-[#5c7579]">
-              <Loader2 className="w-8 h-8 animate-spin text-[#009339] mb-3" />
-              <p className="text-[14px] font-medium">
-                Memuat layanan Donasi Pohon...
-              </p>
+              <UletLoader size="lg" label="Memuat layanan Donasi Pohon..." />
             </div>
           ) : (
             <>
@@ -481,7 +479,7 @@ export const DonasiPohonContainer: React.FC<DonasiPohonContainerProps> = ({
             className="absolute bottom-5 right-5 z-20 inline-flex items-center gap-2 rounded-full bg-[#7ed957] hover:bg-[#6fcb47] active:scale-95 text-[#022f3a] font-bold text-[13.5px] px-4 py-3 shadow-[0_12px_28px_rgba(2,47,58,0.18)] border border-[#6cc846] transition-all cursor-pointer disabled:opacity-70"
           >
             {isExportingCert ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <UletLoader variant="inline" size="sm" tone="on-primary" />
             ) : (
               <Download className="w-4 h-4" />
             )}
@@ -549,10 +547,12 @@ export const DonasiPohonContainer: React.FC<DonasiPohonContainerProps> = ({
                   className="w-full inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#7ed957] hover:bg-[#6fcb47] disabled:bg-[#dfe9e0] disabled:text-[#869c90] disabled:cursor-not-allowed text-[#022f3a] font-bold text-[15px] py-3.5 px-5 transition-all cursor-pointer"
                 >
                   {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Memproses...</span>
-                    </>
+                    <UletLoader
+                      variant="inline"
+                      size="sm"
+                      tone="on-primary"
+                      label="Memproses..."
+                    />
                   ) : (
                     <span>Konfirmasi</span>
                   )}
@@ -598,10 +598,12 @@ export const DonasiPohonContainer: React.FC<DonasiPohonContainerProps> = ({
                   className="w-full inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#7ed957] hover:bg-[#6fcb47] disabled:opacity-60 text-[#022f3a] font-bold text-[15px] py-3.5 px-5 transition-all cursor-pointer"
                 >
                   {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Memeriksa status...</span>
-                    </>
+                    <UletLoader
+                      variant="inline"
+                      size="sm"
+                      tone="on-primary"
+                      label="Memeriksa status..."
+                    />
                   ) : (
                     <span>Perbarui Status</span>
                   )}

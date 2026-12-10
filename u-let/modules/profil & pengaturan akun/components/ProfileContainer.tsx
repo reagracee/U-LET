@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import { ProfileMainView } from "./ProfileMainView";
 import { EditProfileSubpage } from "./EditProfileSubpage";
 import { ManageAccountSubpage } from "./ManageAccountSubpage";
 import { ProfileModals } from "./ProfileModals";
+import { UletLoader } from "@/components/brand";
 import { readClientSession, syncClientSession } from "@/lib/client-session";
 import {
   UserProfileData,
@@ -327,8 +328,8 @@ export const ProfileContainer: React.FC = () => {
         {/* Scrollable Content Container (WF 6) */}
         <main className="flex-1 p-5 sm:p-8 max-w-4xl w-full mx-auto">
           {isLoading ? (
-            <div className="py-20 text-center text-xs font-bold text-[#627a7d]">
-              Memuat data profil &amp; pengaturan akun...
+            <div className="py-20 flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat data profil & pengaturan akun..." />
             </div>
           ) : (
             <>

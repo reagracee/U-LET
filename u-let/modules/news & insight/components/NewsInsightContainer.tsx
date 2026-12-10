@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { DashboardSidebar } from "@/modules/dashboard/components/DashboardSidebar";
 import { NotificationCenterBell } from "@/components/notifications/NotificationCenterBell";
+import { UletLoader } from "@/components/brand";
 import { getInitials, useClientSession } from "@/lib/client-session";
 import { NewsArticleItem, NewsReadSource } from "../types";
 import { TrendingCarousel } from "./TrendingCarousel";
@@ -245,11 +246,8 @@ export const NewsInsightContainer: React.FC = () => {
         >
           <div className="max-w-[1320px] mx-auto pt-6 space-y-6">
             {isLoading ? (
-              <div className="min-h-[320px] flex flex-col items-center justify-center gap-3">
-                <div className="w-8 h-8 rounded-full border-3 border-[#d8ebd4] border-t-[#009339] animate-spin" />
-                <span className="text-xs font-semibold text-[#557168]">
-                  Memuat News &amp; Insight...
-                </span>
+              <div className="min-h-[320px] flex items-center justify-center">
+                <UletLoader size="lg" label="Memuat News & Insight..." />
               </div>
             ) : (
               <>

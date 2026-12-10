@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowRight, Eye, EyeOff, Loader2, ArrowLeft } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, ArrowLeft } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { Step3PinSchema } from "../schemas/registrasi.schema";
 import { RegistrationFormData } from "../types";
 
@@ -266,10 +267,12 @@ export default function Step3PinCreate({
           className="w-full py-3.5 px-6 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-lg hover:shadow-[#7ed957]/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98 shadow-sm"
         >
           {isLoading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Menyimpan PIN &amp; Mengamankan Akun...</span>
-            </>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Menyimpan PIN & Mengamankan Akun..."
+            />
           ) : (
             <>
               <span>Konfirmasi PIN</span>

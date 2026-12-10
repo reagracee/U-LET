@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { UletLoader } from "@/components/brand";
 
 interface Step4PinProps {
   amount: number;
@@ -193,13 +194,12 @@ export const Step4Pin: React.FC<Step4PinProps> = ({
           className="btn btn-primary min-h-[44px] px-6 rounded-xl bg-[#7ed957] hover:bg-[#6ecb47] text-[#163d28] text-xs font-bold shadow-md shadow-[#7ed957]/20 flex items-center gap-2 transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
         >
           {isSubmitting ? (
-            <span className="flex items-center gap-2">
-              <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-              </svg>
-              <span>Memproses...</span>
-            </span>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Memproses..."
+            />
           ) : (
             <span>Konfirmasi</span>
           )}

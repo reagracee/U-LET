@@ -19,6 +19,7 @@ import {
   DataPackageReceipt,
   DataPackageStep,
 } from "../types";
+import { UletLoader } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 import { Step1DataPackageDetail } from "./Step1DataPackageDetail";
 import { Step3DataPackageReview } from "./Step3DataPackageReview";
@@ -354,8 +355,11 @@ export const DataPackageContainer: React.FC<DataPackageContainerProps> = ({
           className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 bg-white"
         >
           {isLoading && operators.length === 0 ? (
-            <div className="py-16 text-center text-sm text-[#6f8387]">
-              Memuat katalog operator dan paket data...
+            <div className="py-16 flex items-center justify-center">
+              <UletLoader
+                size="lg"
+                label="Memuat katalog operator dan paket data..."
+              />
             </div>
           ) : step === "detail" ? (
             <Step1DataPackageDetail
@@ -502,7 +506,16 @@ export const DataPackageContainer: React.FC<DataPackageContainerProps> = ({
                 onClick={handleSubmitPin}
                 className="py-3 px-4 rounded-xl bg-[#7ed957] hover:bg-[#6ec948] disabled:bg-[#dce7de] disabled:text-[#7e918b] disabled:cursor-not-allowed text-xs font-extrabold text-[#022f3a] cursor-pointer"
               >
-                {isSubmitting ? "Memproses..." : "Konfirmasi"}
+                {isSubmitting ? (
+                  <UletLoader
+                    variant="inline"
+                    size="sm"
+                    tone="on-primary"
+                    label="Memproses..."
+                  />
+                ) : (
+                  <span>Konfirmasi</span>
+                )}
               </button>
             </div>
           )}
@@ -535,7 +548,16 @@ export const DataPackageContainer: React.FC<DataPackageContainerProps> = ({
               onClick={handleRefreshPending}
               className="w-full py-3 px-4 rounded-xl bg-[#7ed957] hover:bg-[#6ec948] disabled:bg-[#dce7de] text-xs font-extrabold text-[#022f3a] cursor-pointer"
             >
-              {isSubmitting ? "Memeriksa Status..." : "Perbarui Status"}
+              {isSubmitting ? (
+                <UletLoader
+                  variant="inline"
+                  size="sm"
+                  tone="on-primary"
+                  label="Memeriksa Status..."
+                />
+              ) : (
+                <span>Perbarui Status</span>
+              )}
             </button>
           )}
 

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Sliders, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { X, Sliders, CheckCircle2, AlertCircle } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { BudgetPeriodType, CategoryAllocationItem, SaveBudgetInput } from "../types";
 
 interface BudgetAturModalProps {
@@ -279,10 +280,12 @@ export function BudgetAturModal({
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#7ed957] py-2.5 text-xs font-extrabold text-[#063c43] shadow-md shadow-[#7ed957]/30 transition hover:bg-[#8ee267] active:scale-95 disabled:cursor-not-allowed disabled:bg-[#d8eed3] disabled:text-[#889d84]"
           >
             {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Menyimpan...</span>
-              </>
+              <UletLoader
+                variant="inline"
+                size="sm"
+                tone="on-primary"
+                label="Menyimpan..."
+              />
             ) : (
               <span>Simpan Budget</span>
             )}

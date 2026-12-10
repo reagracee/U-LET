@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
-import { ShieldAlert, ShieldCheck, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
+import { ShieldAlert, ShieldCheck, ArrowRight, CheckCircle2 } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 
 interface Step4EKycChoiceProps {
   onChooseKyc: (choice: "now" | "later") => void;
@@ -126,10 +127,12 @@ export default function Step4EKycChoice({
           className="w-full py-3.5 px-6 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-lg hover:shadow-[#7ed957]/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98 shadow-sm"
         >
           {isLoading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Memproses Verifikasi...</span>
-            </>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Memproses Verifikasi..."
+            />
           ) : (
             <>
               <span>Verifikasi sekarang</span>

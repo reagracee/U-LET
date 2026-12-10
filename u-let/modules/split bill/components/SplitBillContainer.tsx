@@ -11,6 +11,7 @@ import {
   SplitBillUserRef,
   SplitBillView,
 } from "../types";
+import { UletLoader } from "@/components/brand";
 import { readClientSession } from "@/lib/client-session";
 import {
   allExternalMembersPaid,
@@ -477,8 +478,8 @@ export const SplitBillContainer: React.FC<SplitBillContainerProps> = ({
           className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 bg-white"
         >
           {isLoading && bills.length === 0 && view === "home" ? (
-            <div className="py-16 text-center text-sm text-[#6f8387]">
-              Memuat layanan Split Bill...
+            <div className="py-16 flex items-center justify-center">
+              <UletLoader size="lg" label="Memuat layanan Split Bill..." />
             </div>
           ) : view === "home" ? (
             <SplitBillMainMenu
@@ -655,8 +656,19 @@ export const SplitBillContainer: React.FC<SplitBillContainerProps> = ({
               onClick={handleCreateBill}
               className="w-full inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-[#7ed957] hover:bg-[#6ec948] disabled:bg-[#dce7de] disabled:text-[#7e918b] disabled:cursor-not-allowed text-xs font-extrabold text-[#022f3a] cursor-pointer"
             >
-              <span>{isSubmitting ? "Membuat Split Bill..." : "Buat Split Bill"}</span>
-              <ArrowRight className="w-4 h-4" />
+              {isSubmitting ? (
+                <UletLoader
+                  variant="inline"
+                  size="sm"
+                  tone="on-primary"
+                  label="Membuat Split Bill..."
+                />
+              ) : (
+                <>
+                  <span>Buat Split Bill</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </footer>
         )}
@@ -729,9 +741,18 @@ export const SplitBillContainer: React.FC<SplitBillContainerProps> = ({
               type="button"
               disabled={isSubmitting}
               onClick={handleConfirmCancel}
-              className="py-3 px-4 rounded-xl bg-[#e34b46] hover:bg-[#cc3e39] text-xs font-extrabold text-white cursor-pointer"
+              className="py-3 px-4 rounded-xl bg-[#e34b46] hover:bg-[#cc3e39] text-xs font-extrabold text-white cursor-pointer flex items-center justify-center"
             >
-              {isSubmitting ? "Membatalkan..." : "Batalkan Split Bill"}
+              {isSubmitting ? (
+                <UletLoader
+                  variant="inline"
+                  size="sm"
+                  tone="on-dark"
+                  label="Membatalkan..."
+                />
+              ) : (
+                "Batalkan Split Bill"
+              )}
             </button>
           </footer>
         )}
@@ -777,8 +798,19 @@ export const SplitBillContainer: React.FC<SplitBillContainerProps> = ({
               onClick={handleConfirmPayment}
               className="inline-flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-[#7ed957] hover:bg-[#6ec948] disabled:bg-[#dce7de] disabled:text-[#7e918b] disabled:cursor-not-allowed text-xs font-extrabold text-[#022f3a] cursor-pointer"
             >
-              <span>{isSubmitting ? "Memproses..." : "Konfirmasi"}</span>
-              <ArrowRight className="w-4 h-4" />
+              {isSubmitting ? (
+                <UletLoader
+                  variant="inline"
+                  size="sm"
+                  tone="on-primary"
+                  label="Memproses..."
+                />
+              ) : (
+                <>
+                  <span>Konfirmasi</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </footer>
         )}

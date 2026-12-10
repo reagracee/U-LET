@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -8,10 +8,10 @@ import {
   Check,
   CheckCircle2,
   Edit3,
-  RefreshCw,
   Upload,
   X,
 } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { KycOcrData } from "../types";
 import { kycOcrDataSchema } from "../schemas/kyc.schema";
 import { extractKtpFromImage } from "../utils/ktp-ocr";
@@ -357,8 +357,10 @@ export const Step2ScanKtp: React.FC<Step2ScanKtpProps> = ({ onNext, onBack }) =>
             />
 
             {isScanning ? (
-              <div className="text-center space-y-2.5 z-20 bg-[#032f3b]/80 backdrop-blur-xs px-5 py-4 rounded-xl border border-white/15">
-                <RefreshCw className="w-7 h-7 text-[#7ed957] animate-spin mx-auto" />
+              <div className="text-center space-y-2.5 z-20 bg-[#032f3b]/85 backdrop-blur-xs px-6 py-4 rounded-xl border border-white/15">
+                <div className="flex justify-center">
+                  <UletLoader size="sm" tone="on-dark" showTrack={false} />
+                </div>
                 <strong className="block text-xs sm:text-sm text-white">
                   {ocrStatusLabel}
                 </strong>

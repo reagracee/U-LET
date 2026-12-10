@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { UletLoader } from "@/components/brand";
 
 interface Step5PinProps {
   amount: number;
@@ -213,7 +214,16 @@ export const Step5Pin: React.FC<Step5PinProps> = ({
               : "bg-[#7ed957] hover:bg-[#6ecb46] text-[#022f3a] shadow-sm"
           }`}
         >
-          {isSubmitting ? "Memproses..." : "Konfirmasi"}
+          {isSubmitting ? (
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Memproses..."
+            />
+          ) : (
+            <span>Konfirmasi</span>
+          )}
         </button>
       </div>
     </div>

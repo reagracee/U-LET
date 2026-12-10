@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
-import { ArrowRight, Loader2, RefreshCw, Edit3 } from "lucide-react";
+import { ArrowRight, RefreshCw, Edit3 } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { Step2OtpSchema } from "../schemas/registrasi.schema";
 import { RegistrationFormData } from "../types";
 import { formatNomorHp } from "../services/registrasi.service";
@@ -164,10 +165,12 @@ export default function Step2OtpVerification({
           className="w-full py-3.5 px-6 rounded-xl bg-[#7ed957] text-[#022f3a] text-sm font-extrabold hover:bg-[#6ecb47] hover:shadow-lg hover:shadow-[#7ed957]/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98 shadow-sm"
         >
           {isLoading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Memverifikasi Kode...</span>
-            </>
+            <UletLoader
+              variant="inline"
+              size="sm"
+              tone="on-primary"
+              label="Memverifikasi Kode..."
+            />
           ) : (
             <>
               <span>Verifikasi kode</span>

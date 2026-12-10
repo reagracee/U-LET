@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { Sliders, AlertCircle, CheckCircle2 } from "lucide-react";
+import { UletLoader } from "@/components/brand";
 import { BudgetSidebar } from "./BudgetSidebar";
 import { BudgetHeader } from "./BudgetHeader";
 import { BudgetHeadingSection } from "./BudgetHeadingSection";
@@ -220,8 +221,8 @@ export function SmartBudgetingContainer() {
       );
     }
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#eff6ed] text-xs font-bold text-[#022f3a]">
-        Memuat data Smart Budgeting U-LET...
+      <div className="flex min-h-screen items-center justify-center bg-[#eff6ed] p-4">
+        <UletLoader size="lg" label="Memuat data Smart Budgeting U-LET..." />
       </div>
     );
   }

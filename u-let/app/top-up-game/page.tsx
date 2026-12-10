@@ -2,6 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useRouter } from "next/navigation";
+import { UletLoader } from "@/components/brand";
 import { GameContainer } from "@/modules/top up game";
 
 function TopUpGameContent() {
@@ -19,8 +20,8 @@ export default function TopUpGamePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f5f8f3] flex items-center justify-center text-xs font-bold text-[#022f3a]">
-          Memuat Top Up Game...
+        <div className="min-h-screen bg-[#f5f8f3] flex items-center justify-center p-4">
+          <UletLoader size="lg" label="Memuat Top Up Game..." />
         </div>
       }
     >
